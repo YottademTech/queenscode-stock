@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { adjustmentKinds, type AdjustmentInput, type AdjustmentKind, type Bootstrap } from '../api/contract';
+import { adjustmentKinds, offersShelfCount, type AdjustmentInput, type AdjustmentKind, type Bootstrap } from '../api/contract';
 import { findProduct, packSizeFor, totalPieces, type Quantities } from '../count/countState';
 import { createRequestIds } from '../lib/id';
 import { submitSave } from '../lib/saves';
@@ -17,11 +17,17 @@ const KIND_HELP: Record<AdjustmentKind, string> = {
 
 const noQuantities: Quantities = { fullCartons: 0, packSize: null, loosePieces: 0 };
 
-type HandCountFlowProps = { bootstrap: Bootstrap; counter: string; onSaved: () => void };
+type HandCountFlowProps = {
+  bootstrap: Bootstrap;
+  counter: string;
+  onSaved: () => void;
+  /** The product to start on, when the form is opened for one product, as the Admin screen does. */
+  presetProductCode?: string;
+};
 
-export function HandCountFlow({ bootstrap, counter, onSaved }: HandCountFlowProps) {
+export function HandCountFlow({ bootstrap, counter, onSaved, presetProductCode }: HandCountFlowProps) {
   const [location, setLocation] = useState(bootstrap.locations[0] ?? '');
-  const [productCode, setProductCode] = useState<string | null>(null);
+  const [productCode, setProductCode] = useState<string | null>(presetProductCode ?? null);
   const [kind, setKind] = useState<AdjustmentKind>('correct');
   const [quantities, setQuantities] = useState<Quantities>(noQuantities);
   const [reason, setReason] = useState('');
@@ -83,7 +89,7 @@ export function HandCountFlow({ bootstrap, counter, onSaved }: HandCountFlowProp
     setShowErrors(false);
     setQuantities(noQuantities);
     setReason('');
-    setProductCode(null);
+    setProductCode(presetProductCode ?? null);
     setNotice(
       outcome.kind === 'sent'
         ? { tone: 'success', text: `Saved: ${quantity} pieces of ${product.name}.` }
@@ -124,6 +130,7 @@ export function HandCountFlow({ bootstrap, counter, onSaved }: HandCountFlowProp
           container={container}
           recordedPackSize={product?.packSize ?? null}
           errors={showErrors ? { packSize: errors.packSize, pieces: errors.pieces } : {}}
+          shelf={offersShelfCount(bootstrap) ? { photoUrl: null } : undefined}
           onChange={(change) => setQuantities({ ...quantities, ...change })}
         />
         <p className="total">

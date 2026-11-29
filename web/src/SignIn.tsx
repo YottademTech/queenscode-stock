@@ -9,9 +9,13 @@ import { Icon } from './shared/Icon';
 export const ACCESS_CODE = '4444';
 const CODE_LENGTH = ACCESS_CODE.length;
 
-/** The people who count stock, each with a colour so names that look alike are told apart at a glance. */
+/**
+ * The people who count stock, each with a colour so names that look alike are told apart at a glance.
+ * `admin` also opens the Admin screen. That screen is hidden from the others, not locked: it gives
+ * no power over products or stock that the other screens do not already give.
+ */
 export const STAFF = [
-  { name: 'David Mensah', color: '#e5484d' },
+  { name: 'David Mensah', color: '#e5484d', admin: true },
   { name: 'Jonathan', color: '#3e9bff' },
   { name: 'Emmanuel', color: '#30a46c' },
   { name: 'Franklin', color: '#f5a524' },
@@ -19,6 +23,11 @@ export const STAFF = [
   { name: 'Atsu', color: '#14b8b0' },
 ] as const;
 type StaffMember = (typeof STAFF)[number];
+
+/** Whether this person sees the Admin screen. */
+export function isAdmin(name: string): boolean {
+  return STAFF.some((member) => member.name === name && 'admin' in member && member.admin);
+}
 
 const NAME_KEY = 'stock.counter';
 const ACCESS_KEY = 'stock.access';

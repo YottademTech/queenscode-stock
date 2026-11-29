@@ -27,6 +27,11 @@ const SHAPES = {
     </>
   ),
   send: <path d="M12 19V5.5M6 11.5l6-6 6 6" />,
+  // A crown, for the owner's screen.
+  crown: <path d="M4 18h16M4.5 15 3.5 7l5 4L12 5l3.5 6 5-4-1 8h-15z" />,
+  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
+  alert: <><path d="M12 4 2.8 19.5h18.4L12 4z" /><path d="M12 10v4.2M12 17.2v.1" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof SHAPES;

@@ -24,6 +24,8 @@ type CountRowCardProps = {
   showHead?: boolean;
   /** Given, each problem shows under its own field instead of in the list at the end of the card. */
   fieldErrors?: RowErrors;
+  /** True where the shop's Mac can count from a photo: the row then offers counting with outlines. */
+  offerShelfCount?: boolean;
 };
 
 export function CountRowCard(props: CountRowCardProps) {
@@ -74,6 +76,7 @@ export function CountRowCard(props: CountRowCardProps) {
         container={container}
         recordedPackSize={product?.packSize ?? null}
         errors={props.fieldErrors ? { packSize: props.fieldErrors.packSize } : {}}
+        shelf={props.offerShelfCount ? { photoUrl: photoPreviewUrl } : undefined}
         onChange={props.onQuantitiesChange}
       />
 

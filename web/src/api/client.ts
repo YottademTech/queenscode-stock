@@ -2,8 +2,10 @@ import { z } from 'zod';
 import {
   bootstrapSchema,
   countAnalysisSchema,
+  dashboardSchema,
   labelReadingSchema,
   saveResultSchema,
+  shelfAnswerSchema,
   stockSchema,
   type AdjustmentInput,
   type DeleteProductInput,
@@ -77,6 +79,7 @@ async function call<T>(action: string, payload: object, dataSchema: z.ZodType<T>
 export const api = {
   bootstrap: () => call('bootstrap', {}, bootstrapSchema, QUICK_TIMEOUT_MS),
   stock: () => call('stock', {}, stockSchema, QUICK_TIMEOUT_MS),
+  dashboard: () => call('dashboard', {}, dashboardSchema, QUICK_TIMEOUT_MS),
   /**
    * The first `countViews` images show the stock to count: one photo, or several views of the same
    * stock from a video taken around it. Any after them are detail photos read in the same request.
@@ -89,6 +92,9 @@ export const api = {
       countAnalysisSchema,
       PHOTO_TIMEOUT_MS,
     ),
+  /** Asks the shop's Mac to find every item in the photo that matches the words, the marked example, or both. */
+  shelfCount: (image: EncodedImage, phrase: string, example: readonly number[] | null) =>
+    call('shelfCount', { image, phrase, example }, shelfAnswerSchema, QUICK_TIMEOUT_MS),
   readProductLabel: (image: EncodedImage) => call('readProductLabel', { image }, labelReadingSchema, PHOTO_TIMEOUT_MS),
   saveCounts: (input: SaveCountsInput) => call('saveCounts', input, saveResultSchema, QUICK_TIMEOUT_MS),
   saveAdjustment: (input: AdjustmentInput) => call('adjust', input, saveResultSchema, QUICK_TIMEOUT_MS),

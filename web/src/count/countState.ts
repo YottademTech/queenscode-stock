@@ -55,6 +55,8 @@ export type CountRow = {
   loosePieces: number;
   confidence: Confidence;
   note: string;
+  /** The side-by-side test's record of the reading this row came from, or null. */
+  readingId: string | null;
   /** True while the row is on its way to the Sheet; it is then not shown for review. */
   saving: boolean;
 };
@@ -251,7 +253,7 @@ function withRows(state: CountState, rowIds: readonly string[], change: (row: Co
 export function handRow(id: string, location: string): CountRow {
   return {
     id, photoId: null, location, productCode: null, newProduct: emptyDetails(),
-    fullCartons: 0, packSize: null, loosePieces: 0, confidence: 'High', note: '', saving: false,
+    fullCartons: 0, packSize: null, loosePieces: 0, confidence: 'High', note: '', readingId: null, saving: false,
   };
 }
 
@@ -268,6 +270,7 @@ export function rowsFromAnalysis(photo: Photo, analysis: CountAnalysis, nextId: 
     loosePieces: item.loosePieces,
     confidence: item.confidence,
     note: item.note,
+    readingId: analysis.readingId ?? null,
     saving: false,
   }));
 }
@@ -373,6 +376,7 @@ export function toCountRowInput(row: CountRow): CountRowInput {
     loosePieces: row.loosePieces,
     confidence: row.confidence,
     note: row.note.trim(),
+    readingId: row.readingId,
   };
 }
 

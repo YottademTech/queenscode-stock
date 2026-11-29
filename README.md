@@ -190,6 +190,72 @@ code and pushing asks every phone for the new one. The name is saved with every 
 part of the app every phone downloads, so it keeps out a passer-by, not a determined person: the app
 secret checked by the Apps Script is what protects the Sheet.
 
+## The Admin screen
+
+People marked `admin: true` in the `STAFF` list (David Mensah for now) get a fifth tab, **Admin**. It
+needs the stock server (the Apps Script alone does not offer it) and has four parts:
+
+- **Overview**: what the stock is worth at selling price, pieces in stock, products, how many are
+  counted in this stocktake, entries made today, and how many of today's Claude photos are used.
+  Below them, **Notifications**: expired products, products expiring within 30 days, stock at or
+  below the reorder level, counts that need a second check, a Google Sheet that has fallen behind or
+  refused changes, the photo limit running out, and products not counted or without a price. Tap one
+  to go to the products it is about. They are worked out from the data each time, so none goes stale.
+- **Expiry**: products already expired, expiring within 30 days, and within 90 days, with the stock
+  left of each. An expiry written as a month (`2027-03`) is good to the end of that month.
+- **Stock taken**: who has counted, how much and when, and the newest 60 entries (photo counts and
+  entries by hand) grouped by day.
+- **Products**: every product with its stock, price and flags, with search and filters, and
+  **Add a product**. Tap a product to see its stock in each place, its details and its latest
+  entries, then **Edit product** or **Change stock**. These open the same product form and stock
+  form as the other screens.
+
+The screen is hidden from the other staff, not locked: everyone holds the same app secret, and the
+screen gives no power over products or stock that the other screens do not already give.
+
+## Side-by-side test: SAM 3 against Claude
+
+In the counting tests in `vision-lab/`, SAM 3 (Meta's free model) beat Claude on public photos. This
+test checks it on the shop's own stock without changing how anyone counts:
+
+- Claude still reads every count photo, and counters see only Claude's number.
+- The server also sends the photo (or the video's views) to SAM 3, running on a Modal GPU
+  (`vision-lab/service.py`), in the background. With it go a few words from Claude saying what one
+  piece looks like ("white pump bottle"): SAM 3 finds the piece it is surest of from those words
+  and counts everything that looks like it.
+- Both answers are kept in the `count_readings` table. A saved count points back to its reading.
+- **Admin → Overview → Claude vs SAM 3** compares both with the numbers counters saved: how often
+  each was exact, how far off it was on average, and, most telling, how often SAM 3 had the number
+  a counter changed Claude's answer to. Only photos of one product, counted in loose pieces, are
+  compared: SAM 3 counts what it is told to look for, so it cannot tell apart two products of the
+  same shape, and it does not read cartons.
+
+Nothing a counter does waits for SAM 3, and a SAM 3 failure never stops a count; failures are shown
+on the card. The test is on when the server has `SAM3_URL` and `SAM3_SECRET`, and off without them.
+Modal charges for its GPU by the second while SAM 3 is running (it stops after two idle minutes).
+
+## Counting with outlines (the shelf counter)
+
+Beside the **Pieces** box, on a count row and on Adjustments, **Count with outlines** opens a photo
+with a box drawn on every item the shop's own Mac found. The counter says what to count in a few
+words ("white pump bottle") or drags a box around one item, taps off anything outlined that should
+not count, taps anything it missed, sets how many deep the stock goes, and the number is filled into
+the Pieces box. Nothing is saved until the row or adjustment is saved as usual. On a count row it
+starts from the photo already taken.
+
+The counting is done by `shelf-counter/`, a separate project that runs Meta's free SAM 3 model on the
+Mac. Nothing is paid per photo. It works only while the counter is running on the Mac:
+
+```sh
+cd shelf-counter && uv run shelf-counter --online
+```
+
+A phone on the app's https page cannot call a computer on the shop's Wi-Fi, so the photo goes to the
+stock server, which passes it to the Mac through a free Cloudflare tunnel that the command opens. The
+tunnel's address is new on every start; the Mac tells the server where it is each time
+(`registerShelfCounter`), proving itself with `SHELF_COUNTER_SECRET`, which phones never hold. The
+button appears once a counter has registered. With the Mac off, the button says so in plain words.
+
 ## Secrets
 
 Every secret is kept in one file, `.env` at the project root (git-ignored). Copy `.env.example`
@@ -200,6 +266,8 @@ to create it. Nothing secret is written in the code, `package.json` or this READ
 | `CLAUDE_API_KEY` | local backend only | No |
 | `VITE_APP_SECRET` | app and local backend | Yes, by design: it is the app's password |
 | `VITE_API_URL` | app | Yes (not a secret) |
+| `SAM3_URL`, `SAM3_SECRET` | stock server, for the side-by-side test | No |
+| `SHELF_COUNTER_SECRET` | stock server and the Mac's `.env`, for counting with outlines | No |
 
 Google Apps Script cannot read a `.env` file. For the deployed backend the same two secrets go
 in its Script Properties, which is Google's equivalent.

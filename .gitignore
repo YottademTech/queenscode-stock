@@ -10,3 +10,8 @@ WhatsApp Image*
 
 # The stock server has its own repository (queenscode-stock-api), checked out here as server/.
 /server/
+
+# The counting test bench is a separate project with its own repository, checked out here as vision-lab/.
+/vision-lab/
+# The free shelf counter, also a separate project with its own repository.
+/shelf-counter/

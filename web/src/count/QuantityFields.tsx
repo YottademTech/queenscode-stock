@@ -1,5 +1,6 @@
 import { FieldError, NumberField } from '../shared/fields';
 import { useId } from 'react';
+import { ShelfCountButton } from '../shelf/ShelfCounter';
 import { ANY_PACK, type Container } from './containers';
 import type { Quantities } from './countState';
 
@@ -12,17 +13,28 @@ type QuantityFieldsProps = {
   onChange: (change: Partial<Quantities>) => void;
   /** What is missing, shown under the box it is about: the pieces per pack, or how many pieces. */
   errors?: { packSize?: string; pieces?: string };
+  /**
+   * Given where the shop's Mac can count from a photo: the pieces can then be counted with outlines
+   * and filled in. `photoUrl` is the photo this count came from, when there is one.
+   */
+  shelf?: { photoUrl: string | null };
 };
 
 /** On a shelf this is one "Pieces" box. In the warehouse it asks for full bags or sacks as well. */
-export function QuantityFields({ value, container, recordedPackSize, onChange, errors = {} }: QuantityFieldsProps) {
+export function QuantityFields({ value, container, recordedPackSize, onChange, errors = {}, shelf }: QuantityFieldsProps) {
   const id = useId();
   // Packs already on the row (Claude saw a closed carton on a shelf) are never hidden.
   const showsPacks = container !== null || value.fullCartons > 0 || value.packSize !== null;
   const unit = container ?? ANY_PACK;
+  const outlines = shelf && <ShelfCountButton photoUrl={shelf.photoUrl} onUse={(pieces) => onChange({ loosePieces: pieces })} />;
 
   if (!showsPacks) {
-    return <NumberField label="Pieces" value={value.loosePieces} error={errors.pieces} onChange={(pieces) => onChange({ loosePieces: pieces ?? 0 })} />;
+    return (
+      <>
+        <NumberField label="Pieces" value={value.loosePieces} error={errors.pieces} onChange={(pieces) => onChange({ loosePieces: pieces ?? 0 })} />
+        {outlines}
+      </>
+    );
   }
   return (
     <>
@@ -39,6 +51,7 @@ export function QuantityFields({ value, container, recordedPackSize, onChange, e
     </div>
     {/* Pieces can be full packs, loose ones or both, so this one goes under the three boxes. */}
     <FieldError id={`${id}-pieces`} error={errors.pieces} />
+    {outlines}
     </>
   );
 }

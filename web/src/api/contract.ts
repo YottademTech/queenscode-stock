@@ -72,8 +72,23 @@ export const bootstrapSchema = z.object({
   currencies: z.array(currencySchema).default([]),
   // What the deployed Apps Script can do. One from before it said so offers nothing newer.
   actions: z.array(z.string()).default([]),
+  // Whether the shop's Mac has set up a shelf counter (SAM 3). A backend from before it says nothing.
+  shelfCounter: z.boolean().default(false),
 });
 export type Bootstrap = z.infer<typeof bootstrapSchema>;
+
+/** Whether counting with outlines can be offered: the server passes photos on, and a counter has been set up. */
+export const offersShelfCount = (bootstrap: Bootstrap) => bootstrap.shelfCounter && bootstrap.actions.includes('shelfCount');
+
+/**
+ * What the shelf counter found in a photo: a box around each item, in the photo's pixels, with how
+ * sure it is, and the score at or above which it suggests counting an item.
+ */
+export const shelfAnswerSchema = z.object({
+  items: z.array(z.object({ box: z.tuple([z.number(), z.number(), z.number(), z.number()]), score: z.number() })),
+  threshold: z.number(),
+});
+export type ShelfAnswer = z.infer<typeof shelfAnswerSchema>;
 
 export const countAnalysisSchema = z.object({
   photoNote: z.string(),
@@ -88,6 +103,8 @@ export const countAnalysisSchema = z.object({
       note: z.string(),
     }),
   ),
+  /** The side-by-side test's record of this reading, sent back with the save. Absent when the test is off. */
+  readingId: z.string().optional(),
 });
 export type CountAnalysis = z.infer<typeof countAnalysisSchema>;
 
@@ -122,6 +139,54 @@ export const stockSchema = z.object({
 });
 export type Stock = z.infer<typeof stockSchema>;
 
+/** What the admin page shows: the stock, who entered what, and how the Sheet and Claude are doing. */
+export const dashboardSchema = z.object({
+  countDate: z.string(),
+  today: z.string(),
+  stock: stockSchema.shape.rows,
+  /** Products with any photo count or entry by hand in the open stocktake. */
+  countedCodes: z.array(z.string()),
+  /** The newest entries first. */
+  recent: z.array(
+    z.object({
+      at: z.string(),
+      kind: z.enum(['count', ...adjustmentKinds]),
+      counter: z.string(),
+      code: z.string(),
+      name: z.string(),
+      location: z.string(),
+      pieces: z.number(),
+      confidence: confidenceSchema.nullable(),
+      note: z.string(),
+    }),
+  ),
+  counters: z.array(z.object({ counter: z.string(), entries: z.number(), products: z.number(), today: z.number(), lastAt: z.string() })),
+  sheet: z.object({ waiting: z.number(), refused: z.number(), late: z.boolean(), lastError: z.string().nullable() }),
+  claude: z.object({ usedToday: z.number(), dailyLimit: z.number() }),
+  /** The side-by-side test of SAM 3 against Claude. Absent from a server without it. */
+  sideBySide: z.object({
+    enabled: z.boolean(),
+    readings: z.number(),
+    waiting: z.number(),
+    failed: z.number(),
+    lastError: z.string().nullable(),
+    /** Saved counts compared: one product in the photo, loose pieces on every side. */
+    compared: z.number(),
+    claudeExact: z.number(),
+    /** Pieces off, added up over the compared counts. */
+    claudeOff: z.number(),
+    sam3Exact: z.number(),
+    sam3Off: z.number(),
+    /** Counts where the counter saved a different number from Claude's, and how many of those SAM 3 had. */
+    changed: z.number(),
+    sam3HadChange: z.number(),
+    /** Saved counts left out because their photo showed more than one product. */
+    mixed: z.number(),
+  }).optional(),
+});
+export type Dashboard = z.infer<typeof dashboardSchema>;
+export type DashboardEntry = Dashboard['recent'][number];
+
 export type EncodedImage = { data: string; mediaType: 'image/jpeg' };
 
 const productDetailsSchema = z.object(productDetailsShape);
@@ -142,6 +207,8 @@ export const saveCountsInputSchema = z.object({
       loosePieces: z.number(),
       confidence: confidenceSchema,
       note: z.string(),
+      // The reading the row came from, for the side-by-side test. Saves kept on a phone from before this existed have none.
+      readingId: z.string().nullable().default(null),
     }),
   ),
 });

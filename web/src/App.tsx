@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AdminFlow } from './admin/AdminFlow';
 import { api, isConfigured } from './api/client';
 import type { Bootstrap } from './api/contract';
 import { CountFlow } from './count/CountFlow';
@@ -6,7 +7,7 @@ import { HandCountFlow } from './handcount/HandCountFlow';
 import { useInstallOffer } from './lib/install';
 import { outbox } from './lib/saves';
 import { ProductsFlow } from './products/ProductsFlow';
-import { SignIn, rememberedSignIn, signOut } from './SignIn';
+import { SignIn, isAdmin, rememberedSignIn, signOut } from './SignIn';
 import { StockFlow } from './stock/StockFlow';
 import { Icon } from './shared/Icon';
 
@@ -17,8 +18,11 @@ const SCREENS = [
   { id: 'hand', label: 'By hand', icon: 'pencil' },
   { id: 'products', label: 'Products', icon: 'box' },
   { id: 'stock', label: 'Stock', icon: 'chart' },
+  { id: 'admin', label: 'Admin', icon: 'crown' },
 ] as const;
 type ScreenId = (typeof SCREENS)[number]['id'];
+/** Shown only to the people marked admin in the staff list. */
+const ADMIN_ONLY: readonly ScreenId[] = ['admin'];
 
 // The logo is optional: drop the file in src/assets as logo.png (or .jpg, .webp, .svg) and it appears.
 const logoFiles = import.meta.glob<string>('./assets/logo.{png,jpg,jpeg,webp,svg}', { eager: true, import: 'default' });
@@ -90,6 +94,8 @@ export function App() {
   }
 
   if (counter === null) return <SignIn logoUrl={logoUrl} onSignIn={setCounter} />;
+  const admin = isAdmin(counter);
+  const screens = SCREENS.filter((entry) => admin || !ADMIN_ONLY.includes(entry.id));
 
   return (
     <div className="app">
@@ -177,13 +183,16 @@ export function App() {
               <div hidden={screen !== 'hand'}><HandCountFlow bootstrap={load.bootstrap} counter={counter} onSaved={reload} /></div>
               <div hidden={screen !== 'products'}><ProductsFlow bootstrap={load.bootstrap} onSaved={reload} /></div>
               {screen === 'stock' && <StockFlow countDate={load.bootstrap.countDate} />}
+              {admin && (
+                <div hidden={screen !== 'admin'}><AdminFlow bootstrap={load.bootstrap} counter={counter} visible={screen === 'admin'} onSaved={reload} /></div>
+              )}
             </>
           )}
         </main>
       </div>
 
-      <nav aria-label="Screens" className="bottom-nav">
-        {SCREENS.map((entry) => (
+      <nav aria-label="Screens" className="bottom-nav" style={{ gridTemplateColumns: `repeat(${screens.length}, 1fr)` }}>
+        {screens.map((entry) => (
           <button key={entry.id} type="button" className="nav-item" aria-current={screen === entry.id ? 'page' : undefined} onClick={() => handleScreenChange(entry.id)}>
             <span className="nav-icon">
               <Icon name={entry.icon} size={22} />

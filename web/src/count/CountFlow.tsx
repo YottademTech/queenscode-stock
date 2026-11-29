@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { Bootstrap } from '../api/contract';
+import { offersShelfCount, type Bootstrap } from '../api/contract';
 import { rememberChoice, rememberedChoice } from '../lib/choices';
 import { createRequestIds, newId } from '../lib/id';
 import { COUNT_PHOTO_EDGE, preparePhoto, type PreparedPhoto } from '../lib/image';
@@ -408,6 +408,7 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
                 position={index + 1}
                 products={bootstrap.products}
                 photoPreviewUrl={state.photos.find((photo) => photo.id === row.photoId)?.previewUrl ?? null}
+                offerShelfCount={offersShelfCount(bootstrap)}
                 problems={problemsByRow.get(row.id) ?? []}
                 alreadyCounted={alreadyCounted(row)}
                 rowsForSameProduct={sameProductRows(row)}
@@ -461,6 +462,7 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
                 position={reviewRows.length + 1}
                 products={bootstrap.products}
                 photoPreviewUrl={null}
+                offerShelfCount={offersShelfCount(bootstrap)}
                 problems={handDraftProblems}
                 alreadyCounted={alreadyCounted(handDraft)}
                 rowsForSameProduct={rowsPerProduct([...reviewRows, handDraft])(handDraft)}
