@@ -15,9 +15,10 @@ type QuantityFieldsProps = {
   errors?: { packSize?: string; pieces?: string };
   /**
    * Given where the shop's Mac can count from a photo: the pieces can then be counted with outlines
-   * and filled in. `photoUrl` is the photo this count came from, when there is one.
+   * and filled in. `photoUrl` is the photo this count came from, when there is one, and `phrase` the
+   * words it was counted by, after a hover count.
    */
-  shelf?: { photoUrl: string | null };
+  shelf?: { photoUrl: string | null; phrase?: string | undefined };
 };
 
 /** On a shelf this is one "Pieces" box. In the warehouse it asks for full bags or sacks as well. */
@@ -26,7 +27,7 @@ export function QuantityFields({ value, container, recordedPackSize, onChange, e
   // Packs already on the row (Claude saw a closed carton on a shelf) are never hidden.
   const showsPacks = container !== null || value.fullCartons > 0 || value.packSize !== null;
   const unit = container ?? ANY_PACK;
-  const outlines = shelf && <ShelfCountButton photoUrl={shelf.photoUrl} onUse={(pieces) => onChange({ loosePieces: pieces })} />;
+  const outlines = shelf && <ShelfCountButton photoUrl={shelf.photoUrl} phrase={shelf.phrase} onUse={(pieces) => onChange({ loosePieces: pieces })} />;
 
   if (!showsPacks) {
     return (

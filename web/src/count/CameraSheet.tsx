@@ -13,6 +13,10 @@ const LOOK_EVERY_MS = 160;
 const VIDEO_END_GRACE_MS = 700;
 /** The close-ups asked for after the video of the stock, one by one, in this order. */
 const VIDEO_DETAIL_SHOTS = ['the front', 'the back', 'the barcode'] as const;
+/** The close-ups asked for after a hover count's video. The first three are needed; the rest are for whatever else is printed. */
+const HOVER_DETAIL_SHOTS = ['the front', 'the back', 'the barcode', 'the ingredients', 'the dates and batch number', 'any other side with writing'] as const;
+/** A hover count is not sent with fewer close-ups than this. */
+const HOVER_LEAST_DETAILS = 3;
 
 /** The count of the open set's stock photo, shown in the camera once it arrives. */
 export type CameraCount =
@@ -26,9 +30,11 @@ type CameraState = { kind: 'starting' } | { kind: 'live' } | { kind: 'failed'; m
 /**
  * How the photos taken here are used. `single`: every photo is counted on its own. `set`: a
  * product's stock in one photo, then its front and back. `video`: the stock in a video taken
- * around it, then its front and back.
+ * around it, then its front and back. `hover`: the stock in a video taken hovering over it, then
+ * three to six close-ups; it is opened from its own card and counted on the shop's Mac, so it is
+ * not among the ways the camera offers to switch between.
  */
-export type CaptureMode = 'single' | 'set' | 'video';
+export type CaptureMode = 'single' | 'set' | 'video' | 'hover';
 
 /** A video being taken: how long it has run, in whole seconds, and how many views are kept so far. */
 type Recording = { seconds: number; views: number };
@@ -97,7 +103,10 @@ export const canUseCamera = typeof navigator !== 'undefined' && window.isSecureC
  */
 export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose }: CameraSheetProps) {
   const set = sets && sets.mode !== 'single' ? sets : undefined;
-  const usesVideo = set?.mode === 'video';
+  const hover = set?.mode === 'hover';
+  const usesVideo = set?.mode === 'video' || hover;
+  // How many close-ups follow the video: front, back and barcode, or in a hover count as many as the set holds.
+  const detailsWanted = !set ? 0 : hover ? set.limit - 1 : detailTarget(set.limit);
   const videoRef = useRef<HTMLVideoElement>(null);
   const shutterRef = useRef<HTMLButtonElement>(null);
   const [camera, setCamera] = useState<CameraState>({ kind: 'starting' });
@@ -227,7 +236,7 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
     // The last close-up after a video: the product is done, and the next one's video is next.
     // `set.taken` is still the count from before this photo, and the video is one of them, so it
     // is also the number of close-ups now taken.
-    if (set && usesVideo && set.taken >= detailTarget(set.limit)) finishSet();
+    if (set && usesVideo && set.taken >= detailsWanted) finishSet();
   };
 
   // Auto only ever takes the stock photo, the first of a set. Detail photos are close-ups the
@@ -342,20 +351,25 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
   // A video set's second step: the close-ups, after the video (which counts as the set's first).
   const takingDetails = set !== undefined && usesVideo && set.taken > 0;
   const detailsTaken = set ? set.taken - 1 : 0;
-  const detailsWanted = set ? detailTarget(set.limit) : 0;
-  const nextDetail = VIDEO_DETAIL_SHOTS[Math.min(detailsTaken, VIDEO_DETAIL_SHOTS.length - 1)];
+  const detailShots: readonly string[] = hover ? HOVER_DETAIL_SHOTS : VIDEO_DETAIL_SHOTS;
+  const nextDetail = detailShots[Math.min(detailsTaken, detailShots.length - 1)];
+  const detailsStillNeeded = hover ? Math.max(0, HOVER_LEAST_DETAILS - detailsTaken) : 0;
   // While a video set is under way, the way of taking photos stays as it is: changing it would lose the set.
   const inVideoSet = usesVideo && (isRecording || takingDetails);
   const videoStep = !usesVideo ? null
-    : takingDetails ? `Step 2 of 2 · Photo ${detailsTaken + 1} of ${detailsWanted}: ${nextDetail}`
-      : 'Step 1 of 2 · Video of the stock';
+    : takingDetails ? `Step 2 of 2 · Photo ${detailsTaken + 1} of ${hover ? `${HOVER_LEAST_DETAILS} to ${detailsWanted}` : detailsWanted}: ${nextDetail}`
+      : hover ? 'Step 1 of 2 · Hover over the stock' : 'Step 1 of 2 · Video of the stock';
+  // A hover count is taken looking down on the stock; a video set goes around it.
+  const [moving, move, moveOn] = hover
+    ? ['Hover slowly over the stock, so every piece is seen.', 'hover the phone slowly over the stock, so every piece is seen', 'hover slowly over it']
+    : ['Move slowly around the stock: front, above, sides.', 'move the phone slowly around the stock: front, above, sides', 'move slowly around it'];
   const secondsLeft = recording ? Math.max(0, Math.ceil(VIDEO_MAX_MS / 1000) - recording.seconds) : 0;
   const stockGuidance = usesVideo
     ? recording
-      ? `Recording. Move slowly around the stock: front, above, sides. ${recording.views} ${recording.views === 1 ? 'view' : 'views'} kept, ${secondsLeft} s left. Tap to stop.`
+      ? `Recording. ${moving} ${recording.views} ${recording.views === 1 ? 'view' : 'views'} kept, ${secondsLeft} s left. Tap to stop.`
       : videoProblem ?? (videoSetSent
-        ? 'Sent for counting. Tap to record the next product: move slowly around it, then tap again.'
-        : 'Tap, then move the phone slowly around the stock: front, above, sides. Tap again to stop.')
+        ? `Sent for counting. Tap to record the next product: ${moveOn}, then tap again.`
+        : `Tap, then ${move}. Tap again to stop.`)
     : !autoOn ? 'Photo 1: the stock to count.'
       : watch?.kind === 'same-view' ? 'Move to the next product. Its photo is taken once the picture is steady.'
         : watch?.kind === 'dark' ? 'Too dark to see the stock. Add light, or tap the button.'
@@ -367,7 +381,9 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
     : set.taken === 0
       ? stockGuidance
       : takingDetails
-        ? `Take ${nextDetail} of one item, up close and sharp. Cancel to drop this product, or Finish to send it now.`
+        ? !hover ? `Take ${nextDetail} of one item, up close and sharp. Cancel to drop this product, or Finish to send it now.`
+          : detailsStillNeeded > 0 ? `Take ${nextDetail} of one item, up close and sharp. ${detailsStillNeeded} more ${detailsStillNeeded === 1 ? 'is' : 'are'} needed.`
+            : `Next: ${nextDetail}, where the item has it. Tap Finish once the details are covered (up to ${detailsWanted} photos).`
       : setIsFull
         ? 'This set is full. Tap Next for the next product.'
         : `Now the front, back and barcode of one item up close (${set.taken} of ${set.limit} taken). Tap Next when done.`;
@@ -397,7 +413,7 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
       </div>
 
       <div className="camera-bottom">
-        {sets && !inVideoSet && (
+        {sets && !inVideoSet && !hover && (
           <fieldset className={`camera-mode${offersVideo ? ' three' : ''}`}>
             <legend className="visually-hidden">How the photos are used</legend>
             {modes.map(({ mode, label }) => (
@@ -470,7 +486,7 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
           </span>
           {/* In a video set there is nothing to finish until the video is in, and the button only finishes early. */}
           {set && (!usesVideo || takingDetails) && (
-            <button type="button" className="camera-next" disabled={set.taken === 0} onClick={finishSet}>
+            <button type="button" className="camera-next" disabled={set.taken === 0 || detailsStillNeeded > 0} onClick={finishSet}>
               <Icon name="check" size={18} />
               {takingDetails ? 'Finish' : 'Next'}
             </button>

@@ -26,6 +26,8 @@ async function shelfPhoto(previewUrl: string): Promise<ShelfPhoto> {
 type ShelfCountButtonProps = {
   /** The photo this count is about, when one has been taken already. Without it the counter takes its own. */
   photoUrl?: string | null;
+  /** The words that photo was already counted by, after a hover count: the outlines then show as the sheet opens. */
+  phrase?: string | undefined;
   /** The pieces counted, once the counter has checked them. */
   onUse: (pieces: number) => void;
 };
@@ -34,7 +36,7 @@ type ShelfCountButtonProps = {
  * Opens the shelf counter: the shop's Mac outlines every item in a photo that matches a few words
  * or one marked example, the counter corrects the outlines by tapping, and the number is handed back.
  */
-export function ShelfCountButton({ photoUrl = null, onUse }: ShelfCountButtonProps) {
+export function ShelfCountButton({ photoUrl = null, phrase = '', onUse }: ShelfCountButtonProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -44,22 +46,22 @@ export function ShelfCountButton({ photoUrl = null, onUse }: ShelfCountButtonPro
       </button>
       {/* Outside the form it was opened from, so nothing typed here can submit that form. */}
       {open && createPortal(
-        <ShelfCounterSheet startPhotoUrl={photoUrl} onClose={() => setOpen(false)} onUse={(pieces) => { onUse(pieces); setOpen(false); }} />,
+        <ShelfCounterSheet startPhotoUrl={photoUrl} startPhrase={phrase} onClose={() => setOpen(false)} onUse={(pieces) => { onUse(pieces); setOpen(false); }} />,
         document.body,
       )}
     </>
   );
 }
 
-type SheetProps = { startPhotoUrl: string | null; onUse: (pieces: number) => void; onClose: () => void };
+type SheetProps = { startPhotoUrl: string | null; startPhrase: string; onUse: (pieces: number) => void; onClose: () => void };
 
-function ShelfCounterSheet({ startPhotoUrl, onUse, onClose }: SheetProps) {
+function ShelfCounterSheet({ startPhotoUrl, startPhrase, onUse, onClose }: SheetProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const overlay = useRef<SVGSVGElement>(null);
   const alive = useRef(true);
   const [photo, setPhoto] = useState<ShelfPhoto | null>(null);
-  const [phrase, setPhrase] = useState('');
+  const [phrase, setPhrase] = useState(startPhrase);
   const [reading, setReading] = useState<Reading | null>(null);
   /** The box dragged around one item, shown to the Mac as its example. */
   const [example, setExample] = useState<Box | null>(null);
@@ -78,10 +80,17 @@ function ShelfCounterSheet({ startPhotoUrl, onUse, onClose }: SheetProps) {
     return () => { alive.current = false; };
   }, []);
 
-  // Starts from the photo already taken for this count, when there is one.
+  // Starts from the photo already taken for this count, when there is one. After a hover count the
+  // words are known too, and the outlines are fetched straight away: once, though React runs this twice in development.
+  const started = useRef(false);
   useEffect(() => {
-    if (!startPhotoUrl) return;
-    shelfPhoto(startPhotoUrl).then((loaded) => { if (alive.current) setPhoto((current) => current ?? loaded); }, () => {});
+    if (!startPhotoUrl || started.current) return;
+    started.current = true;
+    shelfPhoto(startPhotoUrl).then((loaded) => {
+      if (!alive.current) return;
+      setPhoto((current) => current ?? loaded);
+      if (startPhrase.trim() !== '') void count(null, loaded, startPhrase);
+    }, () => {});
   }, [startPhotoUrl]);
 
   const usePhotoFile = async (files: File[]) => {
@@ -101,8 +110,10 @@ function ShelfCounterSheet({ startPhotoUrl, onUse, onClose }: SheetProps) {
     }
   };
 
-  const count = async (withExample: Box | null) => {
-    const words = phrase.trim();
+  /** Counts the photo on screen by the words typed, unless told which photo and words: on opening, neither is in state yet. */
+  const count = async (withExample: Box | null, of: ShelfPhoto | null = photo, by: string = phrase) => {
+    const words = by.trim();
+    const photo = of;
     if (!photo || busy) return;
     if (words === '' && !withExample) {
       setNotice({ tone: 'error', text: 'Say what to count, or mark one item on the photo.' });

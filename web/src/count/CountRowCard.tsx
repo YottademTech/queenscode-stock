@@ -76,7 +76,7 @@ export function CountRowCard(props: CountRowCardProps) {
         container={container}
         recordedPackSize={product?.packSize ?? null}
         errors={props.fieldErrors ? { packSize: props.fieldErrors.packSize } : {}}
-        shelf={props.offerShelfCount ? { photoUrl: photoPreviewUrl } : undefined}
+        shelf={props.offerShelfCount ? { photoUrl: photoPreviewUrl, phrase: row.shelfPhrase } : undefined}
         onChange={props.onQuantitiesChange}
       />
 

@@ -35,6 +35,8 @@ const replySchema = z.union([
 const QUICK_TIMEOUT_MS = 45_000;
 // Reading a photo can take Claude well over half a minute, plus the upload on a slow connection.
 const PHOTO_TIMEOUT_MS = 150_000;
+// A hover count is read and counted on the shop's Mac: up to six close-ups, then every view of the video.
+const HOVER_TIMEOUT_MS = 270_000;
 
 const unavailable: ApiError = {
   code: 'service_unavailable',
@@ -95,6 +97,12 @@ export const api = {
   /** Asks the shop's Mac to find every item in the photo that matches the words, the marked example, or both. */
   shelfCount: (image: EncodedImage, phrase: string, example: readonly number[] | null) =>
     call('shelfCount', { image, phrase, example }, shelfAnswerSchema, QUICK_TIMEOUT_MS),
+  /**
+   * A hover count: the first `countViews` images are views of one product's stock from a video, and
+   * the rest are close-ups of one item. The shop's Mac reads and counts them; Claude is not used.
+   */
+  analyzeHover: (location: string, images: readonly EncodedImage[], countViews: number) =>
+    call('analyzeHover', { location, images, countViews }, countAnalysisSchema, HOVER_TIMEOUT_MS),
   readProductLabel: (image: EncodedImage) => call('readProductLabel', { image }, labelReadingSchema, PHOTO_TIMEOUT_MS),
   saveCounts: (input: SaveCountsInput) => call('saveCounts', input, saveResultSchema, QUICK_TIMEOUT_MS),
   saveAdjustment: (input: AdjustmentInput) => call('adjust', input, saveResultSchema, QUICK_TIMEOUT_MS),

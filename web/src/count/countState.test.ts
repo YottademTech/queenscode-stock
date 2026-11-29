@@ -262,6 +262,46 @@ describe('the first look: the stock photo counted as soon as it is taken', () =>
   });
 });
 
+describe('a hover count: a video over the stock, counted by outlines on the shop\'s Mac', () => {
+  const view = (name: string) => ({ image: { data: name, mediaType: 'image/jpeg' as const }, previewUrl: `data:${name}` });
+  const hover = (id: string): Photo => ({ ...photo(id), views: [view(`${id}-2`), view(`${id}-3`)], countedBy: 'outlines' });
+  const counted: CountAnalysis = {
+    photoNote: '',
+    items: [{ ...emptyDetails(), productCode: 'RG-YEL', fullCartons: 0, packSize: null, loosePieces: 14, confidence: 'High', note: 'Outlines counted 14.', outlines: { phrase: 'yellow bottle', view: 2 } }],
+  };
+
+  it('holds up to six close-ups after the video, and is sent when the set is closed', () => {
+    let state = countReducer(emptyCount, { type: 'setPhotoAdded', photo: hover('h1'), limit: 7 });
+    for (const name of ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7']) state = countReducer(state, { type: 'setPhotoAdded', photo: photo(name), limit: 7 });
+    expect(state.photos).toHaveLength(1);
+    expect(state.photos[0]?.details).toHaveLength(6);
+    // No first look is asked for: the count comes with the details, from the Mac.
+    expect(state.photos[0]).toMatchObject({ countedBy: 'outlines', status: { kind: 'collecting' } });
+    expect(state.photos[0]?.firstLook).toBeUndefined();
+
+    state = countReducer(state, { type: 'openSetClosed' });
+    expect(state.photos[0]?.status).toEqual({ kind: 'waiting' });
+  });
+
+  it('shows the view the most was found in, and gives its row the words it was counted by', () => {
+    const set = hover('h1');
+    let state = countReducer(emptyCount, { type: 'setPhotoAdded', photo: set, limit: 7 });
+    state = countReducer(state, { type: 'openSetClosed' });
+    state = countReducer(state, { type: 'readingStarted', photoId: 'h1' });
+    const rows = rowsFromAnalysis(set, counted, () => 'r1');
+    state = countReducer(state, { type: 'readingSucceeded', photoId: 'h1', note: '', rows, stock: view('h1-3') });
+
+    expect(state.photos[0]).toMatchObject({ previewUrl: 'data:h1-3', image: { data: 'h1-3' }, status: { kind: 'done' } });
+    expect(state.rows).toEqual([expect.objectContaining({ id: 'r1', loosePieces: 14, shelfPhrase: 'yellow bottle' })]);
+    // The words are for the outlines only: they are not part of what is saved.
+    expect(toCountRowInput(state.rows[0] as CountRow)).not.toHaveProperty('shelfPhrase');
+  });
+
+  it('leaves a row read by Claude without words for the outlines', () => {
+    expect(rowsOf('p1', ['a', 'b']).every((row) => row.shelfPhrase === undefined)).toBe(true);
+  });
+});
+
 describe('counting from a video taken around the stock', () => {
   const view = (name: string) => ({ image: { data: name, mediaType: 'image/jpeg' as const }, previewUrl: `data:${name}` });
   const video = (id: string): Photo => ({ ...photo(id), views: [view(`${id}-above`), view(`${id}-side`)] });

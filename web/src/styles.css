@@ -352,6 +352,11 @@ label.button:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; 
   .photo-card small { display: none; }
   .photo-card-icon { width: 2.9rem; height: 2.9rem; }
 }
+/* A third way of counting, as a wide card under the two square ones. Its line of explanation always shows. */
+.photo-card.wide { grid-column: 1 / -1; aspect-ratio: auto; flex-direction: row; justify-content: flex-start; gap: 0.9rem; padding: 0.85rem 1.1rem; text-align: left; }
+.photo-card.wide .photo-card-icon { flex: none; width: 3rem; height: 3rem; margin: 0; }
+.photo-card.wide small { display: block; }
+.photo-card-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
 .photo-card:active { transform: scale(0.96); }
 .photo-card.disabled, .photo-card:disabled { opacity: 0.5; cursor: not-allowed; }
 .photo-card:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }

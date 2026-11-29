@@ -101,6 +101,8 @@ export const countAnalysisSchema = z.object({
       loosePieces: z.number(),
       confidence: confidenceSchema,
       note: z.string(),
+      /** In a hover count: the words the shop's Mac counted by, and which view it found the most in. */
+      outlines: z.object({ phrase: z.string(), view: z.number().int().min(0) }).optional(),
     }),
   ),
   /** The side-by-side test's record of this reading, sent back with the save. Absent when the test is off. */

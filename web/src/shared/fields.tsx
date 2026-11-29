@@ -235,10 +235,12 @@ type PhotoButtonsProps = {
   onFiles: (files: File[]) => void;
   /** When given, "Take photos" opens the app's own camera, which stays open between shots. */
   onOpenCamera?: () => void;
+  /** When given, a third card offers the hover count: a video of the stock, then close-ups, counted on the shop's Mac. */
+  onOpenHover?: () => void;
 };
 
 /** Two square cards: one for the camera, one for the gallery. Without `onOpenCamera` both are plain file inputs. */
-export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera }: PhotoButtonsProps) {
+export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera, onOpenHover }: PhotoButtonsProps) {
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     // Clearing the input lets the same photo be picked again after it was removed.
@@ -273,6 +275,17 @@ export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera
         <small>{multiple ? 'Pick one or more' : 'Pick from gallery'}</small>
         <input type="file" accept="image/*" multiple={multiple} className="visually-hidden" disabled={disabled} onChange={handleChange} />
       </label>
+      {onOpenHover && (
+        <button type="button" className="photo-card wide" disabled={disabled} onClick={onOpenHover}>
+          <span className="photo-card-icon">
+            <Icon name="video" size={26} />
+          </span>
+          <span className="photo-card-text">
+            <strong>Hover count</strong>
+            <small>A video over the stock, then 3 to 6 close-ups</small>
+          </span>
+        </button>
+      )}
     </div>
   );
 }

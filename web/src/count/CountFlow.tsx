@@ -30,6 +30,9 @@ const PHOTO_SETS_KEY = 'stock.photosets.v2';
 /** Whether a set's stock is taken as a video around it, not as one photo. Off until the counter chooses it. */
 const VIDEO_COUNT_KEY = 'stock.videocount';
 
+/** Close-ups a hover count may hold after its video. The server allows as many (MAX_HOVER_DETAILS). */
+const HOVER_MOST_DETAILS = 6;
+
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 type CountFlowProps = { bootstrap: Bootstrap; counter: string; onSaved: () => void };
@@ -42,6 +45,8 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
   const [photoSets, setPhotoSets] = useState(() => rememberedChoice(PHOTO_SETS_KEY, true));
   const [videoCount, setVideoCount] = useState(() => rememberedChoice(VIDEO_COUNT_KEY, false));
   const [cameraOpen, setCameraOpen] = useState(false);
+  // True while the camera is open for a hover count, from its own card: a video over the stock, then close-ups.
+  const [hovering, setHovering] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   // The row being filled in by hand, in the panel on the right. It joins the list only when added.
   const [handDraft, setHandDraft] = useState<CountRow | null>(null);
@@ -86,15 +91,24 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
     // With detail photos added, a video's views may no longer all fit in one request: then fewer go.
     const details = next.details.map((detail) => detail.image);
     const views = viewsThatFit([next.image, ...next.views.map((view) => view.image)], details, bootstrap.requestLimit);
-    void api.analyzeCount(next.location, [...views, ...details], views.length).then((result) => {
+    // A hover count is read and counted on the shop's Mac. Everything else goes to Claude.
+    const read = next.countedBy === 'outlines' ? api.analyzeHover : api.analyzeCount;
+    void read(next.location, [...views, ...details], views.length).then((result) => {
       startedPhotoIds.current.delete(next.id);
       if (!result.ok) {
         dispatch({ type: 'readingFailed', photoId: next.id, message: result.error.message, retryable: PASSING_FAILURES.has(result.error.code) });
         return;
       }
 
+      // After a hover count, the view the most was found in stands for the video from now on, so
+      // the row's outlines open on what was counted.
+      const shown = result.data.items.find((item) => item.outlines)?.outlines?.view;
+      const stock = shown === undefined ? undefined : [next, ...next.views].find((view) => view.image === views[shown]);
       // Every row waits for the counter to check it and tap Save.
-      dispatch({ type: 'readingSucceeded', photoId: next.id, note: result.data.photoNote, rows: rowsFromAnalysis(next, result.data, newId) });
+      dispatch({
+        type: 'readingSucceeded', photoId: next.id, note: result.data.photoNote, rows: rowsFromAnalysis(next, result.data, newId),
+        ...(stock ? { stock: { image: stock.image, previewUrl: stock.previewUrl } } : {}),
+      });
     });
   }, [state.photos]);
 
@@ -145,11 +159,14 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
   const usingSets = photoSets && setLimit > 1;
   // Counting from a video needs a backend that takes several views, and the in-app camera.
   const viewLimit = canUseCamera && setLimit > 1 ? bootstrap.countViewLimit : 1;
-  const captureMode: CaptureMode = !usingSets ? 'single' : videoCount && viewLimit > 1 ? 'video' : 'set';
+  const captureMode: CaptureMode = hovering ? 'hover' : !usingSets ? 'single' : videoCount && viewLimit > 1 ? 'video' : 'set';
+  // A hover count needs the in-app camera, a server that takes one, and the shop's Mac set up to count.
+  const offersHover = canUseCamera && bootstrap.countViewLimit > 1 && offersShelfCount(bootstrap) && bootstrap.actions.includes('analyzeHover');
   const openSet = state.photos.find((photo) => photo.status.kind === 'collecting') ?? null;
   const openSetSize = openSet ? photoCount(openSet) : 0;
   const openSetHolds = !openSet ? ''
-    : openSet.views.length === 0 ? plural(openSetSize, 'photo', 'photos')
+    // A hover count's stock is a video even when only one view of it was worth keeping.
+    : openSet.views.length === 0 && openSet.countedBy !== 'outlines' ? plural(openSetSize, 'photo', 'photos')
       : openSet.details.length === 0 ? 'a video' : `a video and ${plural(openSet.details.length, 'photo', 'photos')}`;
 
   const progress = [
@@ -171,6 +188,11 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
   // `views` are the other views of the same stock, when it was taken as a video around it.
   const addPhoto = (prepared: PreparedPhoto, fromCamera = false, views: readonly PreparedPhoto[] = []) => {
     const photo: Photo = { id: newId(), ...prepared, views, details: [], location, failures: 0, status: { kind: 'waiting' } };
+    if (hovering) {
+      // Always a set, with room for more close-ups, and no first look: the count comes with the details.
+      dispatch({ type: 'setPhotoAdded', photo: { ...photo, countedBy: 'outlines' }, limit: 1 + HOVER_MOST_DETAILS });
+      return;
+    }
     dispatch(usingSets ? { type: 'setPhotoAdded', photo, limit: setLimit, firstLook: fromCamera } : { type: 'photoAdded', photo });
   };
 
@@ -249,6 +271,15 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
   const handleCameraClose = () => {
     closeOpenSet();
     setCameraOpen(false);
+    setHovering(false);
+  };
+
+  const openHover = () => {
+    // A set left open by Upload is sent first: the video must start a set of its own.
+    closeOpenSet();
+    unlockSounds();
+    setHovering(true);
+    setCameraOpen(true);
   };
 
   // The panel opens once its row exists, so the form inside it is there to receive the focus.
@@ -302,11 +333,12 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
           <li>Open bags and sacks are not full ones. Count what is left inside as loose pieces.</li>
           <li>Keep variants apart. Rich Glow black and Rich Glow yellow are different products.</li>
           {setLimit > 1 && <li>In a set: take the stock first, then close-ups of one item, label filling the frame, and the barcode close enough to read its digits. Only the first photo is counted.</li>}
+          {offersHover && <li>Hover count: one product at a time. Hover the phone slowly over its stock so every piece is seen at some moment, then take 3 to 6 close-ups of one item: front, back, barcode, and anything else printed on it. The shop's Mac counts it and reads the details, so the Mac must be on.</li>}
           {viewLimit > 1 && <li>Counting from a video (Video set, in the camera): one product at a time. Move slowly, a few seconds, from the front, from above and from the sides, so every piece shows in at least one view. Pause a moment at each angle: a still view is a sharp one.</li>}
         </ul>
       </details>
 
-      <PhotoButtons multiple onFiles={handleFiles} onOpenCamera={canUseCamera ? () => { unlockSounds(); setCameraOpen(true); } : undefined} />
+      <PhotoButtons multiple onFiles={handleFiles} onOpenCamera={canUseCamera ? () => { unlockSounds(); setCameraOpen(true); } : undefined} onOpenHover={offersHover ? openHover : undefined} />
       <NoticeBox notice={notice} />
 
       <p className="progress" role="status" aria-live="polite">{progress}</p>
@@ -517,9 +549,9 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
         <CameraSheet
           location={location}
           progress={progress}
-          sets={setLimit > 1 ? {
+          sets={setLimit > 1 || hovering ? {
             mode: captureMode, onModeChange: handleModeChange, viewLimit, requestLimit: bootstrap.requestLimit,
-            taken: openSetSize, limit: setLimit, onNext: closeOpenSet,
+            taken: openSetSize, limit: hovering ? 1 + HOVER_MOST_DETAILS : setLimit, onNext: closeOpenSet,
             count: cameraCount,
             onRetake: () => { if (openSet) dispatch({ type: 'photoRemoved', photoId: openSet.id }); },
           } : undefined}

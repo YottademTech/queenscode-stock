@@ -39,6 +39,8 @@ export type Photo = {
   failures: number;
   status: PhotoStatus;
   firstLook?: FirstLook;
+  /** Set for a hover count: the shop's Mac counts the views by outlines and reads the close-ups. Otherwise Claude does. */
+  countedBy?: 'outlines';
 };
 
 export type CountRow = {
@@ -57,6 +59,8 @@ export type CountRow = {
   note: string;
   /** The side-by-side test's record of the reading this row came from, or null. */
   readingId: string | null;
+  /** In a hover count, the words the Mac counted by, so the row's outlines can be opened as it saw them. */
+  shelfPhrase?: string;
   /** True while the row is on its way to the Sheet; it is then not shown for review. */
   saving: boolean;
 };
@@ -79,7 +83,8 @@ export type CountAction =
   | { type: 'detailPhotoRemoved'; photoId: string; index: number }
   | { type: 'openSetClosed' }
   | { type: 'readingStarted'; photoId: string }
-  | { type: 'readingSucceeded'; photoId: string; note: string; rows: readonly CountRow[] }
+  /** `stock` is the view to show for the photo from now on: in a hover count, the one the most was found in. */
+  | { type: 'readingSucceeded'; photoId: string; note: string; rows: readonly CountRow[]; stock?: PreparedPhoto }
   | { type: 'readingFailed'; photoId: string; message: string; retryable: boolean }
   | { type: 'photoRetried'; photoId: string }
   | { type: 'photoRemoved'; photoId: string }
@@ -149,7 +154,9 @@ export function countReducer(state: CountState, action: CountAction): CountState
       if (!photo) return state;
       // The stock photo has now been counted twice: once alone, once with its detail photos.
       const rows = photo.firstLook?.kind === 'done' ? flagIfCountsDiffer(photo.firstLook.rows, action.rows) : action.rows;
-      return finishWith(state, photo.id, action.note, rows);
+      const { stock } = action;
+      const shown = stock ? withPhoto(state, photo.id, (current) => ({ ...current, image: stock.image, previewUrl: stock.previewUrl })) : state;
+      return finishWith(shown, photo.id, action.note, rows);
     }
 
     case 'readingFailed':
@@ -271,6 +278,7 @@ export function rowsFromAnalysis(photo: Photo, analysis: CountAnalysis, nextId: 
     confidence: item.confidence,
     note: item.note,
     readingId: analysis.readingId ?? null,
+    ...(item.outlines ? { shelfPhrase: item.outlines.phrase } : {}),
     saving: false,
   }));
 }

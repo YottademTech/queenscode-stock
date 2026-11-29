@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 // Line icons drawn on a 24-unit grid. They take the colour of the text around them.
 const SHAPES = {
   camera: <><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></>,
+  // A video camera, for counting from a video.
+  video: <><rect x="3" y="6.5" width="12.5" height="11" rx="2" /><path d="M15.5 10.5 21 7.5v9l-5.5-3" /></>,
   image: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M20.5 15.5 16 11l-8.5 8.5" /></>,
   pencil: <><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></>,
   box: <><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z" /><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" /></>,
