@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { Bootstrap, Dashboard, DashboardEntry, Product } from '../api/contract';
 import { formatDay } from '../lib/day';
 import { driveThumbnail } from '../lib/image';
+import { UNAVAILABLE_WORDS, UnavailableBadge } from '../products/availability';
 import { formatPrice } from '../products/price';
 import { matchesSearch } from '../products/search';
 import { Icon } from '../shared/Icon';
@@ -403,6 +404,7 @@ export function ProductsPanel({ bootstrap, dashboard, filter, onFilter, onPick }
                     {row?.status === 'REORDER' && <span className="badge reorder">REORDER</span>}
                     {row?.review === 'CHECK' && <span className="badge low">CHECK</span>}
                     {!counted.has(product.code) && <span className="badge quiet">Not counted</span>}
+                    <UnavailableBadge reason={product.unavailable} />
                   </span>
                 </span>
                 <span className="admin-row-figure">
@@ -430,6 +432,7 @@ export function ProductSummary({ product, row, entries, today, bootstrap }: {
   const photo = driveThumbnail(product.imageUrl, 600);
   const expiry = expiryList([product], [], today, Number.POSITIVE_INFINITY)[0];
   const facts: [string, string][] = [
+    ['Availability', product.unavailable === '' ? 'Available' : `Unavailable: ${UNAVAILABLE_WORDS[product.unavailable].toLowerCase()}`],
     ['Price', formatPrice(product.price, product.currency, bootstrap.currencies) || 'Not set'],
     ['Expiry', expiry ? `${formatDay(expiry.lastDay)} · ${expiryWords(expiry.daysLeft)}` : 'Not recorded'],
     ['Reorder at', product.reorderLevel === null ? 'Not set' : `${product.reorderLevel} pieces`],

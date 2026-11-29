@@ -225,6 +225,8 @@ export function ProductPicker({ label, products, value, onChange, allowNew, erro
           {chosen.size ? ` · ${chosen.size}` : ''}
         </p>
       )}
+      {/* Still countable, as stock of it may be on the shelf: the counter is only told. */}
+      {chosen && chosen.unavailable !== '' && !open && <p className="hint warn">This product is marked unavailable ({chosen.unavailable}).</p>}
     </div>
   );
 }
@@ -322,7 +324,7 @@ export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera
         </span>
       </button>
       {/* A gold line between the favourite and the other ways. */}
-      <hr className="photo-cards-divider" />
+      <hr className="gold-divider" />
       {/* The camera and the gallery are kept out of the way, in a dropdown. */}
       <details ref={more} className="other-ways">
         <summary>Other ways</summary>

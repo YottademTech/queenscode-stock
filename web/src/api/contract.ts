@@ -23,12 +23,19 @@ const productDetailsShape = {
   qrCode: z.string().default(''),
 };
 
+/** Why a product can be marked as not for sale. It stays in the list, with its stock and its counts. */
+export const unavailableReasons = ['expired', 'discontinued', 'challenged'] as const;
+/** Empty for a product that is available, or the reason it is not. */
+export type Availability = '' | (typeof unavailableReasons)[number];
+
 export const productSchema = z
   .object({
     ...productDetailsShape,
     code: z.string(),
     packSize: z.number().nullable(),
     reorderLevel: z.number().nullable(),
+    // A backend from before this says nothing, and a reason this app does not know reads as available.
+    unavailable: z.enum(['', ...unavailableReasons]).default('').catch(''),
     /** The first photo, the one the product list shows. */
     imageUrl: z.string(),
     // Every photo of the product, in order. An Apps Script from before several photos sends only imageUrl.
@@ -72,6 +79,8 @@ export const bootstrapSchema = z.object({
   currencies: z.array(currencySchema).default([]),
   // What the deployed Apps Script can do. One from before it said so offers nothing newer.
   actions: z.array(z.string()).default([]),
+  // Whether the backend keeps a product's availability. One from before it says nothing, and marking is not offered.
+  marksUnavailable: z.boolean().default(false),
   // Whether the shop's Mac has set up a shelf counter (SAM 3). A backend from before it says nothing.
   shelfCounter: z.boolean().default(false),
 });
@@ -254,7 +263,7 @@ export type DeleteProductInput = { requestId: string; productCode: string };
 
 export type SaveProductInput = {
   requestId: string;
-  product: ProductDetails & { code: string | null; packSize: number | null; reorderLevel: number | null } & Partial<PriceInput>;
+  product: ProductDetails & { code: string | null; packSize: number | null; reorderLevel: number | null; unavailable?: Availability } & Partial<PriceInput>;
   /** The one new photo, for an Apps Script that keeps one photo per product. */
   image?: EncodedImage | null;
   /** New photos, added after the kept ones. */

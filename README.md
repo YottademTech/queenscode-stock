@@ -189,6 +189,34 @@ code and pushing asks every phone for the new one. The name is saved with every 
 part of the app every phone downloads, so it keeps out a passer-by, not a determined person: the app
 secret checked by the Apps Script is what protects the Sheet.
 
+## Reviewing counts on the Photo screen
+
+Once photos are counted, the status line reads **Review N images** and the images sit side by side
+in a strip to swipe through. Under a gold line, **Check the count before saving** holds the rows the
+same way: one row fills the screen with the next showing at its edge, and a swipe moves to it, so a
+long count is not a long scroll. Each row has its own **Save**, and with more than one row
+**Save all N rows** above them saves the lot.
+
+A row read as a new product that the list already holds (the same barcode, or the same name and
+size) says **Already in the list**, with **Use this product** to count it for that product and
+**View details** to open the product on the Products screen. A row for a listed product has
+**View product details** too. The rows wait while the product is looked at. Adding a product on
+the Products screen is flagged the same way, and cannot be saved as a second copy.
+
+Under another gold line, **Saved** lists the last three saves made on this phone, with a **more**
+button. That opens a panel from the right, **Saved today**, with everything saved today by anyone,
+the newest first: what was done, where, when and by whom. Saves still waiting on the phone for a
+signal are listed first, as they are not on the server yet.
+
+## Marking a product unavailable
+
+On the product form, **Availability** is Available or Unavailable, and an unavailable product is
+given a reason: **Expired**, **Discontinued** or **Challenged**. It stays in the list with its stock
+and its counts, and can still be counted. It is marked "Unavailable" wherever it shows (Products,
+Stock taken, Admin, and when picked for a count), and it is no longer flagged for reorder. Making it
+Available again puts it back as it was. It is kept in the database only: the Sheet's Products tab
+has no column for it.
+
 ## The Stock screen
 
 **Stock taken** shows the stocktake as a timeline. A dark card on top says how many products have

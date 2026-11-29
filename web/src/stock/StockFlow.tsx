@@ -191,7 +191,7 @@ function TimelineEntry({ row, waiting = false }: { row: StockRow; waiting?: bool
           <p className="stock-flags">
             {needsCheck && <span className="badge low">CHECK</span>}
             {reorder && <span className="badge reorder">REORDER</span>}
-            {otherStatus !== '' && <small>{otherStatus}</small>}
+            {otherStatus.startsWith('Unavailable') ? <span className="badge unavailable">{otherStatus}</span> : otherStatus !== '' && <small>{otherStatus}</small>}
           </p>
         )}
       </article>

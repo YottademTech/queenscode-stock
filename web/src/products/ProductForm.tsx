@@ -1,14 +1,16 @@
 import { useCallback, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api } from '../api/client';
-import { DETAIL_KEYS, type Currency, type Product, type ProductDetails } from '../api/contract';
+import { DETAIL_KEYS, unavailableReasons, type Availability, type Currency, type Product, type ProductDetails } from '../api/contract';
 import { createRequestIds } from '../lib/id';
 import { newId } from '../lib/id';
 import { PRODUCT_PHOTO_EDGE, driveThumbnail, preparePhoto, type PreparedPhoto } from '../lib/image';
 import { NoticeBox, NumberField, type Notice } from '../shared/fields';
 import { Icon } from '../shared/Icon';
+import { UNAVAILABLE_WORDS, UnavailableBadge } from './availability';
 import { detailProblems, emptyDetails, pickDetails, trimDetails } from './details';
 import { PhotoCarousel, type CarouselPhoto } from './PhotoCarousel';
 import { PriceFields } from './PriceFields';
+import { listedTwin, productLabel } from './search';
 import { priceDraft, readPrice } from './price';
 import { ProductDetailFields } from './ProductDetailFields';
 
@@ -33,6 +35,11 @@ type ProductFormProps = {
   photoLimit: number;
   /** The currencies a price can be in; none when the Apps Script predates prices, and then no price is shown. */
   currencies: readonly Currency[];
+  /** True where the backend keeps it: the form then offers marking the product as unavailable. */
+  canMarkUnavailable: boolean;
+  /** Every listed product, and how to open one: a product being added that is already listed is then flagged, not added twice. */
+  listed?: readonly Product[];
+  onOpenListed?: (code: string) => void;
   /** Called with a message for the list once the product is saved or deleted. */
   onDone: (message: string) => void;
   /** Called when the save was refused because someone else changed the product: the list is out of date. */
@@ -40,7 +47,7 @@ type ProductFormProps = {
   onCancel: () => void;
 };
 
-export function ProductForm({ product, countedPieces, canDelete, photoLimit, currencies, onDone, onStale, onCancel }: ProductFormProps) {
+export function ProductForm({ product, countedPieces, canDelete, photoLimit, currencies, canMarkUnavailable, listed = [], onOpenListed, onDone, onStale, onCancel }: ProductFormProps) {
   const [values, setValues] = useState<FormValues>({
     ...(product ? pickDetails(product) : emptyDetails()),
     packSize: product?.packSize ?? null,
@@ -55,6 +62,11 @@ export function ProductForm({ product, countedPieces, canDelete, photoLimit, cur
   // The selling price is for the person reviewing the product to set; nothing reads it off a photo.
   const [price, setPrice] = useState(() => priceDraft(product?.price ?? null, product?.currency ?? '', currencies));
   const hasPrices = currencies.length > 0;
+  // Whether the product is for sale, and if not, why. Marked unavailable, a reason must be chosen
+  // before the product can be saved: none is assumed.
+  const [available, setAvailable] = useState(!product || product.unavailable === '');
+  const [reason, setReason] = useState<Availability>(product?.unavailable ?? '');
+  const reasonMissing = canMarkUnavailable && !available && reason === '';
   const priceRead = readPrice(price, currencies);
   const [activity, setActivity] = useState<Activity>('idle');
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -63,7 +75,14 @@ export function ProductForm({ product, countedPieces, canDelete, photoLimit, cur
   const photoSection = useRef<HTMLFieldSetElement>(null);
   const isWriting = activity === 'saving' || activity === 'deleting';
 
-  const problems = [...detailProblems(values), ...(hasPrices && !priceRead.ok ? [priceRead.error] : [])];
+  // A product being added that the list already holds, by its barcode or its name and size.
+  const twin = product === null ? listedTwin(listed, values) : null;
+  const problems = [
+    ...detailProblems(values),
+    ...(hasPrices && !priceRead.ok ? [priceRead.error] : []),
+    ...(reasonMissing ? ['Choose why the product is unavailable.'] : []),
+    ...(twin ? ['This product is already in the list. Open it to make changes, or change the name or size if this is a different one.'] : []),
+  ];
   const change = (patch: Partial<FormValues>) => setValues((current) => ({ ...current, ...patch }));
 
   // With one photo per product, a new photo is shown in place of the saved one it will replace.
@@ -156,6 +175,8 @@ export function ProductForm({ product, countedPieces, canDelete, photoLimit, cur
         reorderLevel: values.reorderLevel,
         // Only sent where the Apps Script keeps prices; an older one would refuse nothing but store nothing.
         ...(hasPrices && priceRead.ok ? priceRead.value : {}),
+        // Likewise only sent where the backend keeps it.
+        ...(canMarkUnavailable ? { unavailable: available ? '' as const : reason } : {}),
       },
       ...(onePhotoOnly
         ? { image: added[0]?.image ?? null }
@@ -223,6 +244,8 @@ export function ProductForm({ product, countedPieces, canDelete, photoLimit, cur
           <>
             <span className="form-title-action">Edit product</span>
             <span className="form-title-name">{product.name}</span>
+            {/* As saved: the choice further down may differ until it is saved. */}
+            <UnavailableBadge reason={product.unavailable} />
           </>
         ) : 'Add a product'}
       </h3>
@@ -259,6 +282,19 @@ export function ProductForm({ product, countedPieces, canDelete, photoLimit, cur
         )}
       </fieldset>
 
+      {twin && (
+        <div className="notice info already-listed" role="status">
+          <p><strong>Already in the list:</strong> {productLabel(twin)}.</p>
+          {onOpenListed && (
+            <div className="button-row">
+              <button type="button" className="button small primary" onClick={() => onOpenListed(twin.code)}>
+                <Icon name="box" size={18} />
+                View details
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <ProductDetailFields
         value={values}
         nameReadOnly={product !== null}
@@ -282,6 +318,42 @@ export function ProductForm({ product, countedPieces, canDelete, photoLimit, cur
           />
         )}
       </div>
+
+      {/* Whether the product is for sale. An unavailable one stays in the list with its stock and its
+          counts: it is marked wherever it shows, and is no longer flagged for reorder. */}
+      {canMarkUnavailable && (
+        <fieldset className="field-group availability">
+          <legend>Availability</legend>
+          <div className="choice-row two">
+            <label className="choice">
+              <input type="radio" name="availability" checked={available} onChange={() => setAvailable(true)} />
+              <strong>Available</strong>
+            </label>
+            <label className="choice">
+              <input type="radio" name="availability" checked={!available} onChange={() => setAvailable(false)} />
+              <strong>Unavailable</strong>
+            </label>
+          </div>
+          {!available && (
+            <fieldset className="choices">
+              <legend>Why is it unavailable?</legend>
+              <div className="choice-row">
+                {unavailableReasons.map((option) => (
+                  <label key={option} className="choice">
+                    <input type="radio" name="unavailable-reason" value={option} checked={reason === option} onChange={() => setReason(option)} />
+                    <strong>{UNAVAILABLE_WORDS[option]}</strong>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <p className="hint">
+            {available
+              ? 'Mark it unavailable when it is expired, discontinued or challenged.'
+              : 'It stays in the list with its stock. It is marked wherever it shows, and is not flagged for reorder.'}
+          </p>
+        </fieldset>
+      )}
 
       {problems.length > 0 && (
         <ul className="problems" id="product-problems">

@@ -368,8 +368,20 @@ label.button:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; 
 }
 .photo-card-star svg { fill: currentColor; }
 .photo-card-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
-/* A gold line across the full width, fading out at both ends, parts the hover count from the other ways. */
-.photo-cards-divider { grid-column: 1 / -1; width: 100%; height: 2px; margin: 0.1rem 0; border: 0; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--gold) 15%, var(--gold-bright) 50%, var(--gold) 85%, transparent); }
+/* A gold line across the full width, fading out at both ends: between the hover count and the other
+   ways, and before the rows to check. */
+.gold-divider { grid-column: 1 / -1; width: 100%; height: 2px; margin: 0.1rem 0; border: 0; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--gold) 15%, var(--gold-bright) 50%, var(--gold) 85%, transparent); }
+section > .gold-divider { margin: 1.4rem 0 1.1rem; }
+/* A line of cards to swipe through sideways. It runs to both edges of the screen, each card stops
+   in line with the page, and the next one shows at the edge so it is plain there is more. */
+.swipe {
+  display: flex; align-items: flex-start; gap: 0.75rem; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+  margin-inline: calc(-1 * var(--gutter)); padding: 0.3rem var(--gutter) 1rem; scroll-padding-inline: var(--gutter);
+}
+.swipe::-webkit-scrollbar { display: none; }
+.swipe > li { flex: 0 0 88%; min-width: 0; scroll-snap-align: start; }
+.swipe > li:only-child { flex-basis: 100%; }
+.swipe:focus-visible { outline-offset: -4px; }
 /* The other ways of counting, kept out of the way in a dropdown under it: a field with a chevron,
    like the place picker, which opens a short list. */
 .other-ways { grid-column: 1 / -1; position: relative; }
@@ -455,7 +467,11 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .disclosure .count-chip { color: var(--black); background: var(--gold-shine); }
 .count-chip { font-size: 0.75rem; font-weight: 600; color: var(--muted); background: rgb(54 40 8 / 0.07); border-radius: 10rem; padding: 0.1rem 0.6rem; }
 
-.photo-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
+/* The images to review, side by side. An open set, which is laid out wide, takes the whole width. */
+.photo-strip { margin-top: 0.75rem; margin-bottom: 0; }
+.photo-strip.swipe > li { flex-basis: min(64%, 15rem); }
+.photo-strip.swipe > li:only-child { flex-basis: min(100%, 22rem); }
+.photo-strip.swipe > li.open-set { flex-basis: 100%; }
 .photo { background: var(--surface); border-radius: var(--round-m); padding: 0.45rem; box-shadow: var(--lift); }
 .photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0.8rem; display: block; }
 .photo-status { font-size: 0.85rem; color: var(--muted); min-height: 1.2rem; padding-inline: 0.25rem; }
@@ -480,6 +496,7 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .detail-remove-mark { position: absolute; top: -0.25rem; right: -0.25rem; display: grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--black); color: var(--gold-bright); }
 
 .row-list { display: grid; gap: 0.85rem; }
+.row-list.swipe { display: flex; gap: 0.75rem; }
 .row-list .card { margin: 0; }
 /* Confidence shows as a slim rounded bar down the card's inner edge. */
 .row-card { position: relative; padding-left: calc(var(--pad) + 0.55rem); }
@@ -524,17 +541,22 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .badge.medium { background: var(--warn-bg); color: var(--warn); }
 .badge.low { background: var(--danger-bg); color: var(--danger); }
 .badge.reorder { background: var(--warn-bg); color: var(--warn); }
+/* A product marked as not for sale: dark, so it is not mistaken for a warning to act on. */
+.badge.unavailable { background: #3a352b; color: var(--gold-bright); }
 
 /* Floats just above the navigation, so saving is always one thumb-reach away. */
-.save-bar {
-  position: sticky; bottom: calc(var(--dock-top) + 0.5rem); z-index: 2; margin: 0.85rem 0; padding: 0.5rem;
-  background: rgb(255 255 255 / 0.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  border-radius: 2rem; box-shadow: var(--lift-high);
-}
-.save-bar .problems { margin: 0.2rem 0.6rem 0.5rem; }
+/* Under "Check the count before saving": every row saved at once, above the rows themselves. */
+.save-all { margin: 0.8rem 0 0.2rem; }
+.save-all .problems { margin: 0.5rem 0.2rem 0; }
+/* A row's own Save, at the foot of its card. */
+.row-save { margin-top: 0.9rem; }
+/* A newly read product that is in the list already. */
+.already-listed { margin: 0.7rem 0; }
+.already-listed p { margin: 0 0 0.6rem; }
+.already-listed .button-row { margin: 0; }
 /* A screen's one adding button floats at its bottom right: add by hand on the Photo screen, add a
-   product on the Products screen. The save bar stops short of it, and the page ends with room for
-   it, so it never covers the last thing on the page. */
+   product on the Products screen. The page ends with room for it, so it never covers the last thing
+   on the page. */
 /* Its box reaches the screen's right edge and clips there, so the button can slide in from the
    edge without anything ever lying outside the screen: that would widen the page on a phone. The
    box is see-through and lets taps through; only the button takes them. */
@@ -550,7 +572,6 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .corner-float .button { pointer-events: auto; box-shadow: var(--lift-high); animation: hand-in 0.5s var(--ease) 0.4s backwards; }
 @keyframes hand-in { from { transform: translateX(calc(100% + var(--dock-inset) + env(safe-area-inset-right, 0px))); opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .corner-float .button { animation: none; } }
-.save-bar.beside-float { margin-right: 4.2rem; }
 .under-float { padding-bottom: 4.3rem; }
 
 /* Each choice is a soft row; the chosen one is ringed in gold. */
@@ -562,6 +583,12 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .choice input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--gold-deep); }
 .choice strong { font-size: 0.92rem; line-height: 1.2; }
 .choice-help { margin: 0.55rem 0 0; }
+.choice-row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Availability on the product form: available or not, and when not, why. */
+.availability .choices { margin: 0.8rem 0 0; }
+.availability > .hint { margin: 0.7rem 0 0.2rem; }
+.form-title .badge.unavailable { align-self: flex-start; margin-top: 0.3rem; }
+.card-text .badge.unavailable { align-self: flex-start; margin-top: 0.2rem; font-size: 0.66rem; }
 
 /* The search above the products: a rounded field with a magnifier drawn in, and a clear button once typed in. */
 .product-search { position: relative; margin-top: 0.85rem; }
@@ -792,6 +819,9 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .saved-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .saved-name small { color: var(--muted); font-size: 0.8rem; }
 .saved-pieces { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* In the panel of everything saved today, the list stands a little clear of the panel's edges. */
+.saved-today { padding-bottom: 1.2rem; }
+.saved-today .saved-list { margin: 0.5rem 0 0.9rem; }
 
 /* The product being edited: "Edit product" small above, the name on its own line below. */
 .form-title { display: flex; flex-direction: column; gap: 0.15rem; }
@@ -870,11 +900,6 @@ main > div:not([hidden]) > section.product-details { animation-name: fade-in; }
 /* Very narrow phones: two inputs side by side would be too tight to read a barcode or a date. */
 @media (max-width: 21rem) {
   .grid-2 { grid-template-columns: 1fr; }
-}
-
-/* A phone held sideways has little height: only the navigation stays pinned. */
-@media (max-height: 30rem) {
-  .save-bar { position: static; }
 }
 
 /* ---------- Admin ---------- */

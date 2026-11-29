@@ -1,5 +1,6 @@
 import { confidenceSchema, type Confidence, type Product, type ProductDetails } from '../api/contract';
 import { DETAIL_LABELS } from '../products/details';
+import { listedTwin, productLabel } from '../products/search';
 import { ProductDetailFields } from '../products/ProductDetailFields';
 import { ProductPicker, SelectField } from '../shared/fields';
 import { Icon } from '../shared/Icon';
@@ -26,6 +27,11 @@ type CountRowCardProps = {
   fieldErrors?: RowErrors;
   /** True where the shop's Mac can count from a photo: the row then offers counting with outlines. */
   offerShelfCount?: boolean;
+  /** Given, a listed product's details can be opened from the row, to look at or put right. */
+  onViewProduct?: (code: string) => void;
+  /** Given, the row has a Save of its own. `canSave` is false while the row still has something to put right. */
+  onSave?: () => void;
+  canSave?: boolean;
 };
 
 export function CountRowCard(props: CountRowCardProps) {
@@ -34,6 +40,8 @@ export function CountRowCard(props: CountRowCardProps) {
   const container = containerAt(row.location);
   const unit = container ?? ANY_PACK;
   const filling = detailsToFill(row, product);
+  // Read as a new product, yet already in the list: saving would attach the count to that product, so say so.
+  const twin = row.productCode === null ? listedTwin(products, row.newProduct) : null;
 
   const changeNewProduct = (change: Partial<ProductDetails>) =>
     props.onDetailsChange({ newProduct: { ...row.newProduct, ...change } });
@@ -56,6 +64,31 @@ export function CountRowCard(props: CountRowCardProps) {
       {row.note && <p className="row-note">{row.note}</p>}
 
       <ProductPicker label="Product" products={products} value={row.productCode} allowNew error={props.fieldErrors?.product} onChange={(code) => props.onDetailsChange({ productCode: code })} />
+
+      {product && props.onViewProduct && (
+        <button type="button" className="button small quiet" onClick={() => props.onViewProduct?.(product.code)}>
+          <Icon name="box" size={18} />
+          View product details
+        </button>
+      )}
+
+      {twin && (
+        <div className="notice info already-listed" role="status">
+          <p><strong>Already in the list:</strong> {productLabel(twin)}. It will not be added as a new product.</p>
+          <div className="button-row">
+            <button type="button" className="button small primary" onClick={() => props.onDetailsChange({ productCode: twin.code })}>
+              <Icon name="check" size={18} />
+              Use this product
+            </button>
+            {props.onViewProduct && (
+              <button type="button" className="button small" onClick={() => props.onViewProduct?.(twin.code)}>
+                <Icon name="box" size={18} />
+                View details
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {row.productCode === null && (
         <fieldset className="new-product">
@@ -109,6 +142,13 @@ export function CountRowCard(props: CountRowCardProps) {
             <li key={problem}>{problem}</li>
           ))}
         </ul>
+      )}
+      {/* This row alone, saved without waiting for the others. */}
+      {props.onSave && (
+        <button type="button" className="button primary wide row-save" disabled={!props.canSave} onClick={props.onSave}>
+          <Icon name="check" />
+          Save
+        </button>
       )}
     </li>
   );

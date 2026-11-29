@@ -135,6 +135,7 @@ export function AdminFlow({ bootstrap, counter, visible, onSaved }: AdminFlowPro
           canDelete={bootstrap.actions.includes('deleteProduct')}
           photoLimit={bootstrap.productPhotoLimit}
           currencies={bootstrap.currencies}
+          canMarkUnavailable={bootstrap.marksUnavailable}
           onDone={(message) => { backToTabs(message); void refresh(true); }}
           onStale={() => void refresh(true)}
           onCancel={() => backToTabs()}

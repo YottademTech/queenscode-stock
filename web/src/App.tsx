@@ -31,6 +31,8 @@ const logoUrl: string | undefined = Object.values(logoFiles)[0];
 export function App() {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [screen, setScreen] = useState<ScreenId>('photo');
+  // A product asked for from another screen, for the Products screen to open.
+  const [productToOpen, setProductToOpen] = useState<string | null>(null);
   // The counter's name, given at sign-in. Every count and hand count is saved with it.
   const [counter, setCounter] = useState(() => rememberedSignIn()?.name ?? null);
   const [isSending, setIsSending] = useState(false);
@@ -179,9 +181,13 @@ export function App() {
           {load.kind === 'ready' && (
             <>
               {/* Screens stay mounted so a half-finished count survives a look at another screen. */}
-              <div hidden={screen !== 'photo'}><CountFlow bootstrap={load.bootstrap} counter={counter} onSaved={reload} /></div>
+              <div hidden={screen !== 'photo'}>
+                <CountFlow bootstrap={load.bootstrap} counter={counter} onSaved={reload} onViewProduct={(code) => { setProductToOpen(code); handleScreenChange('products'); }} />
+              </div>
               <div hidden={screen !== 'hand'}><HandCountFlow bootstrap={load.bootstrap} counter={counter} onSaved={reload} /></div>
-              <div hidden={screen !== 'products'}><ProductsFlow bootstrap={load.bootstrap} onSaved={reload} /></div>
+              <div hidden={screen !== 'products'}>
+                <ProductsFlow bootstrap={load.bootstrap} onSaved={reload} openCode={productToOpen} onOpened={() => setProductToOpen(null)} />
+              </div>
               {screen === 'stock' && <StockFlow />}
               {admin && (
                 <div hidden={screen !== 'admin'}><AdminFlow bootstrap={load.bootstrap} counter={counter} visible={screen === 'admin'} onSaved={reload} /></div>

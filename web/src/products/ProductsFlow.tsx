@@ -1,3 +1,4 @@
+import { UnavailableBadge } from './availability';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Bootstrap, Product } from '../api/contract';
 import { driveThumbnail } from '../lib/image';
@@ -12,7 +13,13 @@ const CARDS_IN_VIEW = 3;
 
 type Editing = { kind: 'list' } | { kind: 'adding' } | { kind: 'editing'; product: Product };
 
-type ProductsFlowProps = { bootstrap: Bootstrap; onSaved: () => void | Promise<void> };
+type ProductsFlowProps = {
+  bootstrap: Bootstrap;
+  onSaved: () => void | Promise<void>;
+  /** A product another screen asked to see: it is opened, and `onOpened` says it has been. */
+  openCode?: string | null;
+  onOpened?: () => void;
+};
 
 function missingDetails(product: Product): string[] {
   return [
@@ -22,7 +29,7 @@ function missingDetails(product: Product): string[] {
   ].filter((missing): missing is string => missing !== false);
 }
 
-export function ProductsFlow({ bootstrap, onSaved }: ProductsFlowProps) {
+export function ProductsFlow({ bootstrap, onSaved, openCode = null, onOpened }: ProductsFlowProps) {
   const [editing, setEditing] = useState<Editing>({ kind: 'list' });
   const [notice, setNotice] = useState<Notice | null>(null);
   // The first card in view. Kept while a product is open, so the carousel comes back where it was.
@@ -65,6 +72,13 @@ export function ProductsFlow({ bootstrap, onSaved }: ProductsFlowProps) {
     if (product) setEditing({ kind: 'editing', product });
   }, [opening, bootstrap.products]);
 
+  // A product asked for from another screen opens as if its card had been tapped.
+  useEffect(() => {
+    if (openCode === null) return;
+    openProduct(openCode);
+    onOpened?.();
+  }, [openCode]);
+
   const handleDone = (message: string) => {
     setEditing({ kind: 'list' });
     setNotice({ tone: 'success', text: message });
@@ -83,6 +97,9 @@ export function ProductsFlow({ bootstrap, onSaved }: ProductsFlowProps) {
           canDelete={bootstrap.actions.includes('deleteProduct')}
           photoLimit={bootstrap.productPhotoLimit}
           currencies={bootstrap.currencies}
+          canMarkUnavailable={bootstrap.marksUnavailable}
+          listed={bootstrap.products}
+          onOpenListed={(code) => { setEditing({ kind: 'list' }); openProduct(code); }}
           onDone={handleDone}
           onStale={reloadList}
           onCancel={() => setEditing({ kind: 'list' })}
@@ -191,6 +208,7 @@ export function ProductsFlow({ bootstrap, onSaved }: ProductsFlowProps) {
                   <strong>{product.name}</strong>
                   {facts && <small>{facts}</small>}
                   {price && <span className="card-price">{price}</span>}
+                  <UnavailableBadge reason={product.unavailable} />
                 </span>
                 {missing.length > 0 && <span className="visually-hidden">Missing: {missing.join(', ')}</span>}
               </button>

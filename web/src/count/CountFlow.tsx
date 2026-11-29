@@ -11,6 +11,7 @@ import { Icon } from '../shared/Icon';
 import { CameraSheet, canUseCamera, type CameraCount, type CaptureMode } from './CameraSheet';
 import { viewsThatFit } from './videoViews';
 import { CountRowCard } from './CountRowCard';
+import { SavedToday } from './SavedToday';
 import { ShelfCountSheet } from '../shelf/ShelfCounter';
 import { ANY_PACK, containerAt, countingHint } from './containers';
 import {
@@ -33,14 +34,22 @@ const VIDEO_COUNT_KEY = 'stock.videocount';
 
 /** Close-ups a hover count may hold after its video. The server allows as many (MAX_HOVER_DETAILS). */
 const HOVER_MOST_DETAILS = 6;
+/** How many of this phone's saves the Photo screen lists. The rest, and everyone else's, are in the panel behind "more". */
+const SAVED_SHOWN = 3;
 /** Views kept from a hover count's video. Each takes the Mac about two seconds to count, and the count is waited for. */
 const HOVER_VIEWS = 5;
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-type CountFlowProps = { bootstrap: Bootstrap; counter: string; onSaved: () => void };
+type CountFlowProps = {
+  bootstrap: Bootstrap;
+  counter: string;
+  onSaved: () => void;
+  /** Opens a listed product's details, on the Products screen, to look at or put right. */
+  onViewProduct: (code: string) => void;
+};
 
-export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
+export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountFlowProps) {
   const [state, dispatch] = useReducer(countReducer, emptyCount);
   const [location, setLocation] = useState(bootstrap.locations[0] ?? '');
   // On unless the counter chose "One by one" in the camera, where this is chosen: photos taken together are
@@ -48,6 +57,7 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
   const [photoSets, setPhotoSets] = useState(() => rememberedChoice(PHOTO_SETS_KEY, true));
   const [videoCount, setVideoCount] = useState(() => rememberedChoice(VIDEO_COUNT_KEY, false));
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
   // True while the camera is open for a hover count, from its own card: a video over the stock, then close-ups.
   const [hovering, setHovering] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -207,18 +217,23 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
     : openSet.views.length === 0 && openSet.countedBy !== 'outlines' ? plural(openSetSize, 'photo', 'photos')
       : openSet.details.length === 0 ? 'a video' : `a video and ${plural(openSet.details.length, 'photo', 'photos')}`;
 
-  const progress = [
+  // What waits for the counter: the images whose counts are to be checked, or rows added by hand when there are none.
+  const imagesToReview = new Set(reviewRows.map((row) => row.photoId).filter((id) => id !== null)).size;
+  // What is going on, in a line. The camera's copy also says how many are saved; on the page the
+  // Saved list under it shows that.
+  const status = (withSaved: boolean) => [
     openSet && `1 set open (${openSetHolds})`,
     countingPhotos > 0 && `${plural(countingPhotos, 'photo', 'photos')} being counted`,
     savingRows > 0 && `${plural(savingRows, 'row', 'rows')} saving`,
-    state.saved.length > 0 && `${state.saved.length} saved`,
-    reviewRows.length > 0 && `${plural(reviewRows.length, 'row needs', 'rows need')} you`,
+    withSaved && state.saved.length > 0 && `${state.saved.length} saved`,
+    reviewRows.length > 0 && (imagesToReview > 0 ? `Review ${plural(imagesToReview, 'image', 'images')}` : `Review ${plural(reviewRows.length, 'row', 'rows')}`),
     failedPhotos > 0 && `${plural(failedPhotos, 'photo', 'photos')} not read`,
   ].filter(Boolean).join(' · ');
+  const progress = status(true);
 
   const blockers: string[] = [];
   if (counter.trim() === '') blockers.push('Sign in again with your name.');
-  if (rowsWithProblems > 0) blockers.push(`Fix ${plural(rowsWithProblems, 'row', 'rows')} marked below.`);
+  if (rowsWithProblems > 0) blockers.push(`${plural(rowsWithProblems, 'row has', 'rows have')} something to put right first. The others can be saved one by one.`);
 
   const alreadyCounted = (row: CountRow) =>
     bootstrap.counted.find((entry) => entry.code === row.productCode && entry.location === row.location)?.pieces ?? 0;
@@ -365,6 +380,14 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
     if (results.every(Boolean)) requestIds.reset();
   };
 
+  /** One row, saved on its own. */
+  const handleSaveRow = async (row: CountRow) => {
+    setNotice(null);
+    dispatch({ type: 'savingStarted', rowIds: [row.id] });
+    const saved = await saveRows([row], row.location, requestIds.for({ place: row.location, counter: counter.trim(), rows: [toCountRowInput(row)] }));
+    if (saved) requestIds.reset();
+  };
+
   return (
     <section aria-labelledby="count-heading" className="under-float">
       <h2 id="count-heading">Take Stock By Photo</h2>
@@ -389,10 +412,11 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
       <PhotoButtons multiple onFiles={handleFiles} onOpenCamera={canUseCamera ? () => { unlockSounds(); setCameraOpen(true); } : undefined} onOpenHover={offersHover ? openHover : undefined} />
       <NoticeBox notice={notice} />
 
-      <p className="progress" role="status" aria-live="polite">{progress}</p>
+      <p className="progress" role="status" aria-live="polite">{status(false)}</p>
 
       {state.photos.length > 0 && (
-        <ul className="photo-strip" aria-label="Photos">
+        // The images side by side, to swipe through: they use the width of the screen, not its length.
+        <ul className="photo-strip swipe" aria-label="Photos" tabIndex={0}>
           {state.photos.map((photo, index) => (
             <li key={photo.id} className={`photo${photo.status.kind === 'collecting' ? ' open-set' : ''}`}>
               <img src={photo.previewUrl} alt={`${photo.views.length > 0 ? 'Video' : 'Photo'} ${index + 1}, ${photo.location}`} />
@@ -462,9 +486,36 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
 
       {reviewRows.length > 0 && (
         <>
+          <hr className="gold-divider" />
           <h3>Check the count before saving</h3>
-          <p className="hint">Nothing here is saved yet. Correct any number that is wrong, then save.</p>
-          <ul className="row-list">
+          <p className="hint">
+            Nothing here is saved yet. Correct any number that is wrong, then save each row, or all of them together.
+            {reviewRows.length > 1 && ` ${reviewRows.length} rows: swipe sideways to go through them.`}
+          </p>
+          {/* Every row at once. A single row has its own Save, and needs no other. */}
+          {reviewRows.length > 1 && (
+            <div className="save-all">
+              <button
+                type="button"
+                className="button primary wide"
+                disabled={blockers.length > 0}
+                aria-describedby={blockers.length > 0 ? 'count-blockers' : undefined}
+                onClick={handleSave}
+              >
+                <Icon name="check" />
+                Save all {reviewRows.length} rows
+              </button>
+              {blockers.length > 0 && (
+                <ul className="problems" id="count-blockers">
+                  {blockers.map((blocker) => (
+                    <li key={blocker}>{blocker}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {/* The rows side by side, one filling the screen and the next showing at its edge. */}
+          <ul className="row-list swipe" aria-label="Rows to check" tabIndex={0}>
             {reviewRows.map((row, index) => (
               <CountRowCard
                 key={row.id}
@@ -479,6 +530,9 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
                 onDetailsChange={(change) => dispatch({ type: 'rowDetailsChanged', rowId: row.id, change })}
                 onQuantitiesChange={(change) => dispatch({ type: 'rowQuantitiesChanged', rowId: row.id, change })}
                 onRemove={() => dispatch({ type: 'rowRemoved', rowId: row.id })}
+                onViewProduct={onViewProduct}
+                onSave={() => void handleSaveRow(row)}
+                canSave={counter.trim() !== '' && (problemsByRow.get(row.id) ?? []).length === 0}
               />
             ))}
           </ul>
@@ -550,33 +604,12 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
         )}
       </dialog>
 
-      {reviewRows.length > 0 && (
-        <div className="save-bar beside-float">
-          {blockers.length > 0 && (
-            <ul className="problems" id="count-blockers">
-              {blockers.map((blocker) => (
-                <li key={blocker}>{blocker}</li>
-              ))}
-            </ul>
-          )}
-          <button
-            type="button"
-            className="button primary wide"
-            disabled={blockers.length > 0}
-            aria-describedby={blockers.length > 0 ? 'count-blockers' : undefined}
-            onClick={handleSave}
-          >
-            <Icon name="check" />
-            Save {plural(reviewRows.length, 'row', 'rows')} to the Sheet
-          </button>
-        </div>
-      )}
-
       {state.saved.length > 0 && (
         <>
+          <hr className="gold-divider" />
           <h3>Saved</h3>
           <ul className="saved-list">
-            {state.saved.map((entry) => (
+            {state.saved.slice(0, SAVED_SHOWN).map((entry) => (
               <li key={entry.id}>
                 <span className="saved-name">
                   <strong>{entry.name}</strong>
@@ -590,8 +623,16 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
               </li>
             ))}
           </ul>
+          {/* The rest, and what everyone else saved today, open in a panel from the right. */}
+          <button type="button" className="button small quiet wide" aria-haspopup="dialog" onClick={() => setSavedOpen(true)}>
+            <Icon name="plus" size={18} />
+            {state.saved.length > SAVED_SHOWN ? `${state.saved.length - SAVED_SHOWN} more` : 'more'}
+          </button>
           <p className="hint">Rows marked CHECK were counted with low confidence. Count those by hand to correct them.</p>
         </>
+      )}
+      {savedOpen && (
+        <SavedToday today={bootstrap.today} fromServer={bootstrap.actions.includes('entriesOn')} saved={state.saved} onClose={() => setSavedOpen(false)} />
       )}
 
       {cameraOpen && (
