@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../shared/Icon';
 
 export type CarouselPhoto = {
@@ -17,10 +17,12 @@ type PhotoCarouselProps = {
   onShowing?: (index: number) => void;
   /** Changed by the form to bring a photo into view, for example one just added. */
   showIndex?: number;
+  /** Shown in place of the photos while there are none: where photos can be added, the tile that adds the first. */
+  empty?: ReactNode;
 };
 
 /** A product's photos, one at a time across the full width, moved by a swipe, the arrows or the dots. */
-export function PhotoCarousel({ photos, onShowing, showIndex }: PhotoCarouselProps) {
+export function PhotoCarousel({ photos, onShowing, showIndex, empty }: PhotoCarouselProps) {
   const strip = useRef<HTMLUListElement>(null);
   const [showing, setShowing] = useState(0);
   const shown = Math.min(showing, Math.max(photos.length - 1, 0));
@@ -39,7 +41,7 @@ export function PhotoCarousel({ photos, onShowing, showIndex }: PhotoCarouselPro
   }, [shown, onShowing]);
 
   if (photos.length === 0) {
-    return <p className="carousel-empty">No photos yet. Add the front, sides, top or base with the camera or upload button at the bottom right.</p>;
+    return empty ?? <p className="carousel-empty">No photos yet.</p>;
   }
 
   return (

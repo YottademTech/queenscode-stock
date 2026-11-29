@@ -209,6 +209,7 @@ export function AdminFlow({ bootstrap, counter, visible, onSaved }: AdminFlowPro
             notes={alerts(bootstrap.products, dashboard)}
             claude={dashboard.claude}
             side={dashboard.sideBySide}
+            vision={dashboard.vision}
             onOpen={openTarget}
           />
         )}
@@ -217,7 +218,7 @@ export function AdminFlow({ bootstrap, counter, visible, onSaved }: AdminFlowPro
         )}
         {dashboard && tab === 'activity' && <ActivityPanel dashboard={dashboard} products={bootstrap.products} onPick={setPicked} />}
         {dashboard && tab === 'products' && (
-          <ProductsPanel bootstrap={bootstrap} dashboard={dashboard} filter={productFilter} onFilter={setProductFilter} onPick={setPicked} onAdd={() => startEditing(null)} />
+          <ProductsPanel bootstrap={bootstrap} dashboard={dashboard} filter={productFilter} onFilter={setProductFilter} onPick={setPicked} />
         )}
       </div>
 

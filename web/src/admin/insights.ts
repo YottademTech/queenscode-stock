@@ -171,7 +171,7 @@ export function alerts(products: readonly Product[], dashboard: Dashboard): Aler
     list.push({
       id: 'check', tone: 'warn',
       title: `${plural(check.length, 'count needs', 'counts need')} a second check`,
-      detail: `Claude was unsure. Count by hand: ${someNames(check.map((row) => row.name))}.`,
+      detail: `C-111 was unsure. Count by hand: ${someNames(check.map((row) => row.name))}.`,
       target: { tab: 'products', filter: 'check' },
     });
   }
@@ -187,7 +187,7 @@ export function alerts(products: readonly Product[], dashboard: Dashboard): Aler
   if (usedToday >= dailyLimit * 0.8) {
     list.push({
       id: 'claude', tone: usedToday >= dailyLimit ? 'danger' : 'warn',
-      title: usedToday >= dailyLimit ? "Today's photo limit is used up" : `Claude has read ${usedToday} of ${dailyLimit} photos today`,
+      title: usedToday >= dailyLimit ? "Today's photo limit is used up" : `C-111 has read ${usedToday} of ${dailyLimit} photos today`,
       detail: 'Counting by photo stops at the limit until tomorrow (UTC). Counting by hand still works.',
       target: null,
     });

@@ -182,7 +182,7 @@ export function App() {
               <div hidden={screen !== 'photo'}><CountFlow bootstrap={load.bootstrap} counter={counter} onSaved={reload} /></div>
               <div hidden={screen !== 'hand'}><HandCountFlow bootstrap={load.bootstrap} counter={counter} onSaved={reload} /></div>
               <div hidden={screen !== 'products'}><ProductsFlow bootstrap={load.bootstrap} onSaved={reload} /></div>
-              {screen === 'stock' && <StockFlow countDate={load.bootstrap.countDate} />}
+              {screen === 'stock' && <StockFlow />}
               {admin && (
                 <div hidden={screen !== 'admin'}><AdminFlow bootstrap={load.bootstrap} counter={counter} visible={screen === 'admin'} onSaved={reload} /></div>
               )}

@@ -309,6 +309,9 @@ legend + * { clear: both; }
 .sidebar :focus-visible, .bottom-nav :focus-visible, .camera :focus-visible { outline-color: var(--gold-bright); }
 
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.7rem; align-items: end; }
+/* Fields that belong together on the product form, in a box with a thin gold border. */
+.field-group { margin: 1rem 0; padding: 0.25rem 0.9rem 0.45rem; border: 1.5px solid rgb(184 137 31 / 0.5); border-radius: var(--round-m); }
+.field-group > fieldset:last-child, .field-group > .field:last-child { margin-bottom: 0.45rem; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 0.6rem; align-items: end; }
 
 .button-row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.85rem 0; }
@@ -352,11 +355,44 @@ label.button:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; 
   .photo-card small { display: none; }
   .photo-card-icon { width: 2.9rem; height: 2.9rem; }
 }
-/* A third way of counting, as a wide card under the two square ones. Its line of explanation always shows. */
+/* The hover count, as a wide card over the two square ones. Its line of explanation always shows. */
 .photo-card.wide { grid-column: 1 / -1; aspect-ratio: auto; flex-direction: row; justify-content: flex-start; gap: 0.9rem; padding: 0.85rem 1.1rem; text-align: left; }
 .photo-card.wide .photo-card-icon { flex: none; width: 3rem; height: 3rem; margin: 0; }
 .photo-card.wide small { display: block; }
+/* A star marks it as the favourite: a gold medal sitting on the card's top right corner, half on
+   the card and half off it, ringed in the page's colour so it reads as pinned on. */
+.photo-card.wide { position: relative; }
+.photo-card-star {
+  position: absolute; top: -0.7rem; right: -0.45rem; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  color: var(--black); background: var(--gold-shine); box-shadow: 0 0 0 3px var(--page), 0 6px 12px -4px rgb(54 40 8 / 0.55);
+}
+.photo-card-star svg { fill: currentColor; }
 .photo-card-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+/* A gold line across the full width, fading out at both ends, parts the hover count from the other ways. */
+.photo-cards-divider { grid-column: 1 / -1; width: 100%; height: 2px; margin: 0.1rem 0; border: 0; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--gold) 15%, var(--gold-bright) 50%, var(--gold) 85%, transparent); }
+/* The other ways of counting, kept out of the way in a dropdown under it: a field with a chevron,
+   like the place picker, which opens a short list. */
+.other-ways { grid-column: 1 / -1; position: relative; }
+.other-ways summary {
+  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3rem; padding: 0 1.1rem;
+  font-weight: 600; color: var(--ink); background: var(--surface); border: 1.5px solid var(--field-line); border-radius: var(--round-m); cursor: pointer;
+}
+.other-ways summary::-webkit-details-marker { display: none; }
+.other-ways summary::after { content: ''; flex: none; width: 0.55rem; height: 0.55rem; margin-top: -0.3rem; border-right: 2.5px solid var(--gold-deep); border-bottom: 2.5px solid var(--gold-deep); transform: rotate(45deg); transition: transform 0.2s var(--ease); }
+.other-ways[open] summary::after { margin-top: 0.3rem; transform: rotate(-135deg); }
+.other-ways summary:focus-visible { outline: 3px solid var(--gold-deep); outline-offset: 2px; }
+/* The list lies over what is below it, so opening it moves nothing on the page. */
+.other-ways-list { position: absolute; top: calc(100% + 0.4rem); left: 0; right: 0; z-index: 5; display: grid; gap: 0.15rem; padding: 0.35rem; background: var(--surface); border-radius: var(--round-m); box-shadow: var(--lift-high); }
+.other-ways[open] .other-ways-list { animation: rise 0.22s var(--ease) backwards; }
+.other-way { font: inherit; display: flex; align-items: center; gap: 0.8rem; width: 100%; padding: 0.6rem 0.7rem; text-align: left; color: var(--ink); background: none; border: 0; border-radius: var(--round-s); cursor: pointer; }
+.other-way:active { background: var(--tint); }
+/* A hairline between one way and the next, inset so it stops short of the list's rounded edge. */
+.other-way + .other-way { position: relative; }
+.other-way + .other-way::before { content: ''; position: absolute; top: -0.1rem; left: 0.7rem; right: 0.7rem; height: 1px; background: var(--hairline); }
+.other-way .photo-card-icon { flex: none; width: 2.6rem; height: 2.6rem; margin: 0; }
+.other-way small { color: var(--muted); font-size: 0.82rem; }
+.other-way.disabled, .other-way:disabled { opacity: 0.5; cursor: not-allowed; }
+.other-way:focus-visible, .other-way:focus-within { outline: 3px solid var(--gold-deep); outline-offset: -2px; }
 .photo-card:active { transform: scale(0.96); }
 .photo-card.disabled, .photo-card:disabled { opacity: 0.5; cursor: not-allowed; }
 .photo-card:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -374,6 +410,8 @@ label.button:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; 
 .notice.info { background: var(--info-bg); color: #4a3a00; }
 
 .problems { color: var(--danger); font-size: 0.9rem; margin: 0.5rem 0; padding-left: 1.1rem; list-style: disc; }
+/* What a form still needs before its button comes on: said plainly under the button, not as an error, since nothing has gone wrong yet. */
+.button-needs { margin: 0.6rem 0 0; text-align: center; }
 /* A message under the field it is about, with the field outlined to match. */
 .field-error { margin: 0.15rem 0 0; color: var(--danger); font-size: 0.86rem; font-weight: 600; line-height: 1.35; }
 .field-error::before { content: '! '; }
@@ -400,13 +438,20 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .disclosure-title { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
 .disclosure-title > span { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 1.02rem; color: var(--ink); }
 .disclosure-title small { font-weight: 500; font-size: 0.8rem; color: var(--muted); line-height: 1.3; }
-/* The chevron sits in a gold circle, like a button: the circle is drawn first and the chevron over it. */
-.disclosure > summary::after { width: 0.5rem; height: 0.5rem; border-color: var(--black); }
-.disclosure > summary::before {
-  content: ''; order: 2; flex: none; width: 2.1rem; height: 2.1rem; margin-left: auto; margin-right: -2.15rem; border-radius: 50%; background: var(--gold-shine);
+/* The chevron sits in a gold circle, like a button. Circle and chevron are one piece: the chevron is
+   a picture laid on the circle's middle, so it is centred by construction, whatever the text beside it. */
+.disclosure > summary::before { content: none; }
+.disclosure > summary::after {
+  order: 3; flex: none; width: 2.1rem; height: 2.1rem; margin: 0 0 0 auto; border: 0; border-radius: 50%; transform: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0b0c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / 1.15rem no-repeat, var(--gold-shine);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
 }
-.disclosure > summary::after { order: 3; margin-left: 0; margin-right: 0.8rem; }
+/* Open, the chevron points up. Nothing is turned: the gold keeps its light from the same side. */
+.disclosure[open] > summary::after { transform: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0b0c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E"), var(--gold-shine); }
+/* No black box round the header when it is tapped or reached by keyboard. Focus still shows, for
+   those who move by keyboard, as the panel's own gold edge turning solid with a soft ring. */
+.disclosure > summary:focus-visible { outline: none; }
+.disclosure:has(> summary:focus-visible) { border-color: var(--gold-deep); box-shadow: 0 0 0 3px rgb(212 175 55 / 0.4), 0 8px 18px -14px rgb(130 96 16 / 0.6); }
 .disclosure .count-chip { color: var(--black); background: var(--gold-shine); }
 .count-chip { font-size: 0.75rem; font-weight: 600; color: var(--muted); background: rgb(54 40 8 / 0.07); border-radius: 10rem; padding: 0.1rem 0.6rem; }
 
@@ -448,6 +493,11 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .row-note { font-size: 0.9rem; color: var(--muted); font-style: italic; }
 .row-foot { display: grid; grid-template-columns: 1fr minmax(7.5rem, 42%); gap: 0.7rem; align-items: end; }
 .total { font-size: 1rem; margin-bottom: 0.7rem; }
+/* Under the pieces boxes: Count with outlines at the left, the form's total at the right, on one line.
+   Without the button the total keeps to the right on its own. */
+.quantity-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.9rem; margin-bottom: 0.7rem; }
+.quantity-foot .shelf-open, .quantity-foot .total { margin: 0; }
+.quantity-foot .total { margin-left: auto; text-align: right; white-space: nowrap; }
 .total strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 .total small { display: block; color: var(--muted); }
 .chosen-product { font-size: 0.85rem; color: var(--muted); margin: 0; }
@@ -482,14 +532,36 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
   border-radius: 2rem; box-shadow: var(--lift-high);
 }
 .save-bar .problems { margin: 0.2rem 0.6rem 0.5rem; }
+/* A screen's one adding button floats at its bottom right: add by hand on the Photo screen, add a
+   product on the Products screen. The save bar stops short of it, and the page ends with room for
+   it, so it never covers the last thing on the page. */
+/* Its box reaches the screen's right edge and clips there, so the button can slide in from the
+   edge without anything ever lying outside the screen: that would widen the page on a phone. The
+   box is see-through and lets taps through; only the button takes them. */
+.corner-float {
+  --float-inset: max(calc(var(--dock-inset) + env(safe-area-inset-right, 0px)), calc(50% - var(--app-width) / 2 + var(--dock-inset)));
+  --float-room: 1.5rem;
+  position: fixed; z-index: 2; right: 0; bottom: calc(var(--dock-top) + 0.6rem - var(--float-room));
+  padding: var(--float-room) var(--float-inset) var(--float-room) var(--float-room); overflow: hidden; pointer-events: none;
+}
+/* It comes in from the right edge to its place, each time the Photo screen is shown. It waits out of
+   sight until the screen itself has settled (screen-in, 0.36s): while that moves, a fixed box inside
+   it is carried along, and the button would be seen to jump. */
+.corner-float .button { pointer-events: auto; box-shadow: var(--lift-high); animation: hand-in 0.5s var(--ease) 0.4s backwards; }
+@keyframes hand-in { from { transform: translateX(calc(100% + var(--dock-inset) + env(safe-area-inset-right, 0px))); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .corner-float .button { animation: none; } }
+.save-bar.beside-float { margin-right: 4.2rem; }
+.under-float { padding-bottom: 4.3rem; }
 
 /* Each choice is a soft row; the chosen one is ringed in gold. */
-.choices { display: grid; gap: 0.5rem; }
-.choice { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.7rem 0.85rem; border-radius: var(--round-m); background: var(--tint); cursor: pointer; transition: background-color 0.2s, box-shadow 0.2s; }
+/* A few choices on one line, each a small card with its radio button over its name. What the chosen
+   one means is written once, under the line. */
+.choice-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }
+.choice { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 0.7rem 0.35rem; text-align: center; border-radius: var(--round-m); background: var(--tint); cursor: pointer; transition: background-color 0.2s, box-shadow 0.2s; }
 .choice:has(input:checked) { background: var(--info-bg); box-shadow: inset 0 0 0 1.5px var(--gold-deep); }
-.choice input { width: 1.25rem; height: 1.25rem; margin-top: 0.15rem; flex: none; accent-color: var(--gold-deep); }
-.choice span { display: flex; flex-direction: column; }
-.choice small { color: var(--muted); }
+.choice input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--gold-deep); }
+.choice strong { font-size: 0.92rem; line-height: 1.2; }
+.choice-help { margin: 0.55rem 0 0; }
 
 /* The search above the products: a rounded field with a magnifier drawn in, and a clear button once typed in. */
 .product-search { position: relative; margin-top: 0.85rem; }
@@ -604,6 +676,19 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .carousel-dot[aria-current='true']::after { width: 1.2rem; border-radius: 1rem; background: var(--gold-deep); }
 .carousel-count { margin: 0.3rem 0 0; text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
 .carousel-empty { margin: 0.6rem 0 0; padding: 2.2rem 1.2rem; text-align: center; color: var(--muted); background: var(--tint); border-radius: var(--round-m); }
+/* A product with no photo yet: an empty frame with a plus, as wide as a photo will be, that picks the first one when tapped. */
+.photo-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; margin: 0.6rem 0 0; aspect-ratio: 4 / 3; padding: 1rem;
+  text-align: center; color: var(--muted); cursor: pointer; background: var(--tint); border: 2px dashed rgb(184 137 31 / 0.55); border-radius: var(--round-m);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.photo-empty:active { background: rgb(212 175 55 / 0.16); }
+.photo-empty:focus-within { outline: 3px solid var(--gold-deep); outline-offset: 2px; }
+.photo-empty.disabled { opacity: 0.5; cursor: not-allowed; }
+.photo-empty strong { color: var(--ink); font-size: 1.05rem; }
+.photo-empty small { font-size: 0.85rem; }
+.photo-empty-frame { position: relative; display: grid; place-items: center; width: 5.5rem; height: 5.5rem; margin-bottom: 0.5rem; border-radius: 1.4rem; color: var(--gold-deep); background: var(--surface); box-shadow: var(--lift); }
+.photo-empty-plus { position: absolute; right: -0.55rem; bottom: -0.55rem; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; color: var(--black); background: var(--gold-shine); box-shadow: 0 0 0 3px var(--tint), inset 0 1px 0 rgb(255 255 255 / 0.6); }
 @media (prefers-reduced-motion: no-preference) { .carousel-strip { scroll-behavior: smooth; } }
 
 .heading-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
@@ -622,21 +707,79 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .filter-pill.check[aria-pressed='true'] { background: var(--danger); }
 .filter-pill.reorder[aria-pressed='true'] { background: var(--warn); }
 .filter-pill[aria-pressed='true'] .pill-count { background: rgb(255 255 255 / 0.22); color: #fff; }
-.stock-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.85rem; margin-top: 0.85rem; }
-.stock-card { margin: 0; }
+/* The Stock screen's calendar: a round pill at the right of the others. The day box lies over it,
+   unseen, so the pill itself is what is tapped. Black once a day is picked, like a pressed pill. */
+/* The pills are drawn a little tighter here, so all four fit one line on a phone. A pill never
+   breaks its word: on a screen too narrow for the line, the calendar drops to the next one, still at the right. */
+.stock .filter-pills { gap: 0.35rem; }
+.stock .filter-pill { flex: none; white-space: nowrap; gap: 0.35rem; padding: 0 0.5rem 0 0.8rem; font-size: 0.9rem; }
+.filter-pill.day { position: relative; flex: none; justify-content: center; width: 2.75rem; padding: 0; margin-left: auto; color: var(--gold-deep); cursor: pointer; }
+.filter-pill.day.chosen { background: var(--black); color: var(--gold-bright); border-color: transparent; }
+.filter-pill.day input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.filter-pill.day:focus-within { outline: 3px solid var(--gold-deep); outline-offset: 2px; }
+.day-chosen { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.6rem 0 0; }
+
+/* The Stock screen: the stocktake as a timeline. A dark summary on top, then a line down the left
+   with a marker for every product, the latest count first and its time beside the marker. */
+.stock-summary {
+  margin: 0.9rem 0 0; padding: var(--pad); border-radius: var(--round-l); color: #fff;
+  background: radial-gradient(130% 120% at 0% 0%, #2c2718, var(--black) 62%);
+  box-shadow: inset 0 1px 0 rgb(247 224 138 / 0.28), var(--lift-high);
+}
+.stock-summary-lead { margin: 0; font-size: 1rem; color: #e9e2cd; }
+.stock-summary-lead strong { font-size: 2.1rem; line-height: 1; margin-right: 0.15rem; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+.stock-progress { height: 0.5rem; margin: 0.7rem 0 0; border-radius: 10rem; background: rgb(255 255 255 / 0.14); overflow: hidden; }
+.stock-progress span { display: block; height: 100%; min-width: 0.5rem; border-radius: inherit; background: var(--gold-shine); transition: width 0.5s var(--ease); }
+.stock-figures { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0.9rem 0 0; padding-top: 0.8rem; border-top: 1px solid rgb(247 224 138 / 0.2); }
+.stock-figures > div { padding-inline: 0.75rem; border-left: 1px solid rgb(247 224 138 / 0.2); }
+.stock-figures > div:first-child { padding-left: 0; border-left: 0; }
+.stock-figures dt { font-size: 0.76rem; letter-spacing: 0.04em; text-transform: uppercase; color: #cfc8b4; }
+.stock-figures dd { margin: 0.1rem 0 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.timeline, .timeline-entries { list-style: none; margin: 0; padding: 0; }
+.timeline { --time: 2.6rem; --rail: 1.3rem; margin-top: 0.6rem; }
+/* The day sits over the cards, clear of the line. */
+.timeline-day { margin: 1.2rem 0 0.55rem calc(var(--time) + var(--rail) + 0.35rem); font: 700 0.78rem/1.2 inherit; letter-spacing: 0.09em; text-transform: uppercase; color: var(--gold-deep); }
+.timeline-day.waiting { color: var(--muted); }
+.timeline-entry { display: grid; grid-template-columns: var(--time) var(--rail) minmax(0, 1fr); column-gap: 0.35rem; }
+.timeline-time { padding-top: 1.05rem; text-align: right; font-size: 0.8rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* The line: each entry draws its own stretch, so it runs unbroken from the day's first marker to its last. */
+.timeline-rail { position: relative; }
+.timeline-rail::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: linear-gradient(var(--gold), var(--gold-bright)); opacity: 0.55; }
+.timeline-entry:first-child .timeline-rail::before { top: 1.45rem; }
+.timeline-entry:last-child .timeline-rail::before { bottom: auto; height: 1.45rem; }
+.timeline-entry:only-child .timeline-rail::before { content: none; }
+.timeline-node { position: absolute; top: 1.05rem; left: 50%; width: 0.95rem; height: 0.95rem; margin-left: -0.475rem; border-radius: 50%; background: var(--gold-shine); box-shadow: 0 0 0 3px var(--page), 0 0 0 4px rgb(161 124 27 / 0.35); }
+.timeline-entry.check .timeline-node { background: var(--danger); box-shadow: 0 0 0 3px var(--page), 0 0 0 4px rgb(180 35 24 / 0.35); }
+.timeline-entry.reorder .timeline-node { background: #d98a00; box-shadow: 0 0 0 3px var(--page), 0 0 0 4px rgb(138 75 0 / 0.35); }
+/* Not counted yet: an empty ring on a fainter, broken line. */
+.timeline-entry.waiting .timeline-node { background: var(--page); box-shadow: 0 0 0 2px var(--field-line); }
+.timeline-entry.waiting .timeline-rail::before { background: repeating-linear-gradient(var(--field-line) 0 4px, transparent 4px 8px); opacity: 0.6; }
+.timeline-entry.waiting .stock-card { box-shadow: none; background: rgb(255 255 255 / 0.55); }
+.timeline-entry.waiting .stock-total strong { color: var(--muted); }
+
+.stock-card { margin: 0 0 0.75rem; padding: 0.9rem 1rem; border-radius: var(--round-m); }
 .stock-card.needs-check { background: var(--danger-bg); box-shadow: inset 0 0 0 1.5px #f3c0ba, var(--lift); }
 .stock-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
-.stock-name { font-weight: 600; }
-.stock-total { margin: 0; white-space: nowrap; text-align: right; line-height: 1.1; }
-.stock-total strong { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
-.stock-total small { color: var(--muted); }
-/* The places sit side by side, parted by a hairline. */
-.stock-places { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0.85rem 0 0; padding-top: 0.75rem; border-top: 1px solid var(--hairline); }
+.stock-title { min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.stock-name { font-weight: 650; line-height: 1.25; }
+.stock-title small { color: var(--muted); font-size: 0.8rem; }
+.stock-total { margin: 0; white-space: nowrap; text-align: right; line-height: 1.05; }
+.stock-total strong { display: block; font-size: 1.75rem; font-variant-numeric: tabular-nums; }
+.stock-total small { color: var(--muted); font-size: 0.76rem; }
+/* Where the pieces are. On the timeline each place is a small pill, so a long name wraps to the next
+   line whole instead of being squeezed into a third of the card. */
+.timeline .stock-places { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.7rem 0 0; padding-top: 0.65rem; }
+.timeline .stock-places > div, .timeline .stock-places > div:nth-child(3n + 1) { display: inline-flex; align-items: baseline; gap: 0.35rem; padding: 0.18rem 0.55rem; border: 0; border-radius: 10rem; background: var(--tint); }
+.timeline .stock-places dt { font-size: 0.76rem; }
+.timeline .stock-places dd { font-size: 0.9rem; }
+.timeline .needs-check .stock-places > div { background: rgb(255 255 255 / 0.7); }
+.stock-places { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0.7rem 0 0; padding-top: 0.6rem; border-top: 1px solid var(--hairline); }
 .stock-places > div { padding-inline: 0.6rem; border-left: 1px solid var(--hairline); }
 .stock-places > div:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
-.stock-places dt { font-size: 0.78rem; color: var(--muted); }
-.stock-places dd { margin: 0; font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.stock-flags { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.7rem 0 0; }
+.stock-places dt { font-size: 0.76rem; color: var(--muted); }
+.stock-places dd { margin: 0; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stock-flags { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.6rem 0 0; }
 
 .waiting-saves { margin: 0.4rem 0; display: grid; gap: 0.3rem; font-size: 0.9rem; }
 .waiting-saves li { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-content: space-between; }
@@ -827,6 +970,24 @@ main > div:not([hidden]) > section.product-details { animation-name: fade-in; }
 .admin-row-figure small { color: var(--muted); font-size: 0.75rem; }
 .admin-row .thumb { width: 2.9rem; height: 2.9rem; border-radius: 0.8rem; }
 .entry-note { font-style: italic; }
+/* An entry on the Stock taken page: one line, with the rest folded away under a chevron. */
+.entry summary { list-style: none; display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.9rem; cursor: pointer; }
+.entry summary::-webkit-details-marker { display: none; }
+.entry summary::after { content: ''; flex: none; width: 0.5rem; height: 0.5rem; margin: -0.25rem 0.15rem 0 0.1rem; border-right: 2.5px solid var(--gold-deep); border-bottom: 2.5px solid var(--gold-deep); transform: rotate(45deg); transition: transform 0.2s var(--ease); }
+.entry[open] summary::after { margin-top: 0.25rem; transform: rotate(-135deg); }
+.entry summary:focus-visible { outline: 3px solid var(--gold-deep); outline-offset: -3px; }
+.entry[open] summary { background: var(--tint); }
+.entry-more { padding: 0.2rem 0.9rem 0.9rem; background: var(--tint); display: grid; gap: 0.7rem; justify-items: start; }
+.entry-more .facts { margin: 0; width: 100%; box-shadow: none; }
+.entry-more .facts dd { max-width: 65%; overflow-wrap: anywhere; }
+/* Where a list has nothing in it: an empty box in a soft gold ring, and the words under it. */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 1.1rem; padding: 2.4rem 1rem 1.6rem; text-align: center; color: var(--muted); }
+.empty-state-icon { display: grid; place-items: center; width: 5rem; height: 5rem; border-radius: 50%; color: var(--gold-deep); background: var(--surface); box-shadow: 0 0 0 0.55rem rgb(212 175 55 / 0.14), var(--lift); }
+.empty-state p { margin: 0; max-width: 19rem; }
+/* The calendar that narrows the page to one day. */
+.day-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; margin: 0.4rem 0 0.2rem; }
+.day-filter label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.day-filter input[type='date'] { font: inherit; min-height: 2.75rem; padding: 0.3rem 0.8rem; color: var(--ink); background: var(--surface); border: 1px solid var(--field-line); border-radius: var(--round-s); }
 .badges { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .badge.quiet { background: rgb(54 40 8 / 0.07); color: var(--muted); }
 .badge.kind-count { background: var(--info-bg); color: #6b5200; }

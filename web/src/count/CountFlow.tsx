@@ -366,7 +366,7 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
   };
 
   return (
-    <section aria-labelledby="count-heading">
+    <section aria-labelledby="count-heading" className="under-float">
       <h2 id="count-heading">Take Stock By Photo</h2>
 
       <SelectField label="Where are you counting from?" value={location} options={bootstrap.locations} onChange={setLocation} />
@@ -485,7 +485,8 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
         </>
       )}
 
-      <div className="button-row">
+      {/* Floats at the bottom right of the screen, over the page, so it is always under the thumb and never moves. */}
+      <div className="corner-float">
         <button
           type="button"
           className="button icon-button"
@@ -550,7 +551,7 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
       </dialog>
 
       {reviewRows.length > 0 && (
-        <div className="save-bar">
+        <div className="save-bar beside-float">
           {blockers.length > 0 && (
             <ul className="problems" id="count-blockers">
               {blockers.map((blocker) => (

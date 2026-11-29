@@ -4,6 +4,7 @@ import {
   countAnalysisSchema,
   hoverLookSchema,
   dashboardSchema,
+  entriesOnSchema,
   labelReadingSchema,
   saveResultSchema,
   shelfAnswerSchema,
@@ -85,6 +86,8 @@ export const api = {
   bootstrap: () => call('bootstrap', {}, bootstrapSchema, QUICK_TIMEOUT_MS),
   stock: () => call('stock', {}, stockSchema, QUICK_TIMEOUT_MS),
   dashboard: () => call('dashboard', {}, dashboardSchema, QUICK_TIMEOUT_MS),
+  /** Everything entered on one day (YYYY-MM-DD) of the open stocktake, for the admin page's calendar. */
+  entriesOn: (day: string) => call('entriesOn', { day }, entriesOnSchema, QUICK_TIMEOUT_MS),
   /**
    * The first `countViews` images show the stock to count: one photo, or several views of the same
    * stock from a video taken around it. Any after them are detail photos read in the same request.

@@ -148,12 +148,32 @@ export const stockSchema = z.object({
       reorderLevel: z.number().nullable(),
       status: z.string(),
       review: z.string(),
+      // When the product was last counted or adjusted in this stocktake, and by whom: null when it
+      // has not been. A backend from before the timeline says nothing, and the list then has no times.
+      lastCountedAt: z.string().nullable().optional(),
+      lastCountedBy: z.string().default(''),
     }),
   ),
 });
 export type Stock = z.infer<typeof stockSchema>;
 
 /** What the admin page shows: the stock, who entered what, and how the Sheet and Claude are doing. */
+/** One thing entered in the stocktake: a photo count, or an entry made by hand. */
+const dashboardEntrySchema = z.object({
+  at: z.string(),
+  kind: z.enum(['count', ...adjustmentKinds]),
+  counter: z.string(),
+  code: z.string(),
+  name: z.string(),
+  location: z.string(),
+  pieces: z.number(),
+  confidence: confidenceSchema.nullable(),
+  note: z.string(),
+});
+
+/** Everything entered on one day, the newest first: what the admin page's calendar asks for. */
+export const entriesOnSchema = z.object({ day: z.string(), entries: z.array(dashboardEntrySchema) });
+
 export const dashboardSchema = z.object({
   countDate: z.string(),
   today: z.string(),
@@ -161,19 +181,7 @@ export const dashboardSchema = z.object({
   /** Products with any photo count or entry by hand in the open stocktake. */
   countedCodes: z.array(z.string()),
   /** The newest entries first. */
-  recent: z.array(
-    z.object({
-      at: z.string(),
-      kind: z.enum(['count', ...adjustmentKinds]),
-      counter: z.string(),
-      code: z.string(),
-      name: z.string(),
-      location: z.string(),
-      pieces: z.number(),
-      confidence: confidenceSchema.nullable(),
-      note: z.string(),
-    }),
-  ),
+  recent: z.array(dashboardEntrySchema),
   counters: z.array(z.object({ counter: z.string(), entries: z.number(), products: z.number(), today: z.number(), lastAt: z.string() })),
   sheet: z.object({ waiting: z.number(), refused: z.number(), late: z.boolean(), lastError: z.string().nullable() }),
   claude: z.object({ usedToday: z.number(), dailyLimit: z.number() }),
@@ -197,6 +205,8 @@ export const dashboardSchema = z.object({
     /** Saved counts left out because their photo showed more than one product. */
     mixed: z.number(),
   }).optional(),
+  /** How many images the shop's own computer vision has read today. Absent from a server without it. */
+  vision: z.object({ imagesToday: z.number() }).optional(),
 });
 export type Dashboard = z.infer<typeof dashboardSchema>;
 export type DashboardEntry = Dashboard['recent'][number];

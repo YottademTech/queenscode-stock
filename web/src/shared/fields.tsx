@@ -235,57 +235,99 @@ type PhotoButtonsProps = {
   onFiles: (files: File[]) => void;
   /** When given, "Take photos" opens the app's own camera, which stays open between shots. */
   onOpenCamera?: () => void;
-  /** When given, a third card offers the hover count: a video of the stock, then close-ups, counted on the shop's Mac. */
+  /**
+   * When given, the hover count is the one card shown: a video of the stock, then close-ups, counted on the
+   * shop's Mac. The camera and the gallery then wait under it in a dropdown, "Other ways".
+   */
   onOpenHover?: () => void;
 };
 
 /** Two square cards: one for the camera, one for the gallery. Without `onOpenCamera` both are plain file inputs. */
 export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera, onOpenHover }: PhotoButtonsProps) {
+  const more = useRef<HTMLDetailsElement>(null);
+  // Once a way is chosen from the dropdown, it folds away again. So it does at a tap anywhere else,
+  // as a dropdown does: its list lies over the page, and would otherwise stay in the way.
+  const closeMore = () => {
+    if (more.current) more.current.open = false;
+  };
+  useEffect(() => {
+    const closeIfOutside = (event: PointerEvent) => {
+      if (more.current?.open && !more.current.contains(event.target as Node)) closeMore();
+    };
+    document.addEventListener('pointerdown', closeIfOutside);
+    return () => document.removeEventListener('pointerdown', closeIfOutside);
+  }, []);
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     // Clearing the input lets the same photo be picked again after it was removed.
     event.target.value = '';
-    if (files.length > 0) onFiles(files);
+    if (files.length > 0) {
+      closeMore();
+      onFiles(files);
+    }
   };
-  return (
-    <div className="photo-cards">
-      {onOpenCamera ? (
-        <button type="button" className="photo-card primary" disabled={disabled} onClick={onOpenCamera}>
-          <span className="photo-card-icon">
-            <Icon name="camera" size={30} />
-          </span>
-          <strong>Take photos</strong>
-          <small>Snap and move on</small>
-        </button>
-      ) : (
-        <label className={`photo-card primary${disabled ? ' disabled' : ''}`}>
-          <span className="photo-card-icon">
-            <Icon name="camera" size={30} />
-          </span>
-          <strong>Take photo</strong>
-          <small>Use the camera</small>
-          <input type="file" accept="image/*" capture="environment" className="visually-hidden" disabled={disabled} onChange={handleChange} />
-        </label>
-      )}
-      <label className={`photo-card${disabled ? ' disabled' : ''}`}>
-        <span className="photo-card-icon">
-          <Icon name="image" size={30} />
-        </span>
+  // The camera and the gallery are two square cards, or two rows of the dropdown under the hover count.
+  const option = onOpenHover ? 'other-way' : 'photo-card';
+  const iconSize = onOpenHover ? 22 : 30;
+  const camera = onOpenCamera ? (
+    <button type="button" className={`${option} primary`} disabled={disabled} onClick={() => { closeMore(); onOpenCamera(); }}>
+      <span className="photo-card-icon">
+        <Icon name="camera" size={iconSize} />
+      </span>
+      <span className="photo-card-text">
+        <strong>Take photos</strong>
+        <small>Snap and move on</small>
+      </span>
+    </button>
+  ) : (
+    <label className={`${option} primary${disabled ? ' disabled' : ''}`}>
+      <span className="photo-card-icon">
+        <Icon name="camera" size={iconSize} />
+      </span>
+      <span className="photo-card-text">
+        <strong>Take photo</strong>
+        <small>Use the camera</small>
+      </span>
+      <input type="file" accept="image/*" capture="environment" className="visually-hidden" disabled={disabled} onChange={handleChange} />
+    </label>
+  );
+  const upload = (
+    <label className={`${option}${disabled ? ' disabled' : ''}`}>
+      <span className="photo-card-icon">
+        <Icon name="image" size={iconSize} />
+      </span>
+      <span className="photo-card-text">
         <strong>Upload</strong>
         <small>{multiple ? 'Pick one or more' : 'Pick from gallery'}</small>
-        <input type="file" accept="image/*" multiple={multiple} className="visually-hidden" disabled={disabled} onChange={handleChange} />
-      </label>
-      {onOpenHover && (
-        <button type="button" className="photo-card wide" disabled={disabled} onClick={onOpenHover}>
-          <span className="photo-card-icon">
-            <Icon name="video" size={26} />
-          </span>
-          <span className="photo-card-text">
-            <strong>Hover count</strong>
-            <small>A video over the stock, then 3 to 6 close-ups</small>
-          </span>
-        </button>
-      )}
+      </span>
+      <input type="file" accept="image/*" multiple={multiple} className="visually-hidden" disabled={disabled} onChange={handleChange} />
+    </label>
+  );
+
+  if (!onOpenHover) return <div className="photo-cards">{camera}{upload}</div>;
+  return (
+    <div className="photo-cards">
+      <button type="button" className="photo-card wide" disabled={disabled} onClick={onOpenHover}>
+        {/* The shop's favourite way to count: said in words too, for those who do not see the star. */}
+        <span className="photo-card-star">
+          <Icon name="star" size={18} />
+          <span className="visually-hidden">Favourite.</span>
+        </span>
+        <span className="photo-card-icon">
+          <Icon name="video" size={26} />
+        </span>
+        <span className="photo-card-text">
+          <strong>Hover count</strong>
+          <small>A video over the stock, then 3 to 6 close-ups</small>
+        </span>
+      </button>
+      {/* A gold line between the favourite and the other ways. */}
+      <hr className="photo-cards-divider" />
+      {/* The camera and the gallery are kept out of the way, in a dropdown. */}
+      <details ref={more} className="other-ways">
+        <summary>Other ways</summary>
+        <div className="other-ways-list">{camera}{upload}</div>
+      </details>
     </div>
   );
 }

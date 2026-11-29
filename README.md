@@ -189,13 +189,26 @@ code and pushing asks every phone for the new one. The name is saved with every 
 part of the app every phone downloads, so it keeps out a passer-by, not a determined person: the app
 secret checked by the Apps Script is what protects the Sheet.
 
+## The Stock screen
+
+**Stock taken** shows the stocktake as a timeline. A dark card on top says how many products have
+been counted, with a bar, and the pieces in all, how many need a second check and how many are at or
+below their reorder level. Under it a line runs down the left with a marker for every product: the
+one counted most recently first, grouped under Today, Yesterday or the date, with the time beside the
+marker and who counted it on the card. Products nobody has counted yet wait at the end on a broken
+line. A red marker needs a second check; an amber one is due for reorder. The **Check** and
+**Reorder** pills narrow the line to those. Times are by the phone's own clock.
+
 ## The Admin screen
 
 People marked `admin: true` in the `STAFF` list (David Mensah for now) get a fifth tab, **Admin**. It
 needs the stock server (the Apps Script alone does not offer it) and has four parts:
 
 - **Overview**: what the stock is worth at selling price, pieces in stock, products, how many are
-  counted in this stocktake, entries made today, and how many of today's Claude photos are used.
+  counted in this stocktake, entries made today, how many of today's Claude photos are used, and how
+  many images the shop's own computer vision has read today (hover counts and counts with outlines,
+  on the Mac, at no cost). On screen Claude is named **C-111** and the shop's computer vision
+  **Pro Vision**.
   Below them, **Notifications**: expired products, products expiring within 30 days, stock at or
   below the reorder level, counts that need a second check, a Google Sheet that has fallen behind or
   refused changes, the photo limit running out, and products not counted or without a price. Tap one
@@ -203,9 +216,12 @@ needs the stock server (the Apps Script alone does not offer it) and has four pa
 - **Expiry**: products already expired, expiring within 30 days, and within 90 days, with the stock
   left of each. An expiry written as a month (`2027-03`) is good to the end of that month.
 - **Stock taken**: who has counted, how much and when, and the newest 60 entries (photo counts and
-  entries by hand) grouped by day.
-- **Products**: every product with its stock, price and flags, with search and filters, and
-  **Add a product**. Tap a product to see its stock in each place, its details and its latest
+  entries by hand) grouped by day. Each entry is one line: the product, what was done and how many.
+  Tap it to unfold who, where, when, the confidence and the note, with a button to the product.
+  **Show one day** is a calendar: pick a day and every entry of that day is listed, however far back
+  in the stocktake it is. A day with nothing shows an empty box with the words under it.
+- **Products**: every product with its stock, price and flags, with search and filters. Products are
+  added on the Products screen, with the round **+** button at its bottom right. Tap a product to see its stock in each place, its details and its latest
   entries, then **Edit product** or **Change stock**. These open the same product form and stock
   form as the other screens.
 
@@ -235,7 +251,9 @@ Modal charges for its GPU by the second while SAM 3 is running (it stops after t
 
 ## Hover count
 
-The third card on the Photo screen. It uses no Claude and costs nothing per count: the shop's own
+The one card on the Photo screen, marked with a star as the favourite. Take photos and Upload wait
+under it in a dropdown, **Other ways**, which folds away again once one is chosen. (Where no shelf
+counter is set up there is no hover count, and those two are shown as cards as before.) It uses no Claude and costs nothing per count: the shop's own
 Mac does all of it, so the Mac must be on with the counter running (`uv run shelf-counter --online`).
 One product at a time:
 

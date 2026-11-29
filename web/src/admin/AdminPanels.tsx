@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { api } from '../api/client';
 import type { Bootstrap, Dashboard, DashboardEntry, Product } from '../api/contract';
 import { formatDay } from '../lib/day';
 import { driveThumbnail } from '../lib/image';
@@ -39,11 +40,12 @@ function Thumb({ product }: { product: Product | undefined }) {
 
 /* ---------- Overview ---------- */
 
-export function OverviewPanel({ summary, notes, claude, side, onOpen }: {
+export function OverviewPanel({ summary, notes, claude, side, vision, onOpen }: {
   summary: Overview;
   notes: readonly Alert[];
   claude: Dashboard['claude'];
   side: SideBySide | undefined;
+  vision: Dashboard['vision'];
   onOpen: (target: AlertTarget) => void;
 }) {
   const countedShare = summary.products === 0 ? 0 : summary.counted / summary.products;
@@ -78,12 +80,22 @@ export function OverviewPanel({ summary, notes, claude, side, onOpen }: {
           <dd><span className="stat-value">{summary.entriesToday}</span></dd>
         </div>
         <div className="stat wide">
-          <dt>Photos read by Claude today</dt>
+          {/* C-111 is the shop's name for the paid photo reader. */}
+          <dt>Photos read by C-111 today</dt>
           <dd>
             <span className="stat-value">{claude.usedToday}<small> of {claude.dailyLimit}</small></span>
             <span className={`meter${claudeShare >= 0.8 ? ' high' : ''}`} aria-hidden="true"><span style={{ width: `${claudeShare * 100}%` }} /></span>
           </dd>
         </div>
+        {vision && (
+          <div className="stat wide">
+            {/* Pro Vision is the shop's name for its own computer vision, on the Mac. */}
+            <dt>Images read by Pro Vision today</dt>
+            <dd>
+              <span className="stat-value">{vision.imagesToday.toLocaleString('en-GB')}</span>
+            </dd>
+          </div>
+        )}
       </dl>
 
       <h3 className="section-title"><Icon name="bell" size={20} /> Notifications</h3>
@@ -215,13 +227,42 @@ export function ExpiryPanel({ products, stock, today, window, onWindow, onPick }
 
 const FIRST_ENTRIES = 15;
 
+/** Shown where a list has nothing in it: an empty box, with the words under it. */
+function EmptyState({ children }: { children: ReactNode }) {
+  return (
+    <div className="empty-state">
+      <span className="empty-state-icon" aria-hidden="true"><Icon name="box" size={34} /></span>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+/** The entries of one day picked on the calendar: asked of the server, which holds every day, not only the newest entries. */
+type DayLoad = { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; entries: readonly DashboardEntry[] };
+
 export function ActivityPanel({ dashboard, products, onPick }: { dashboard: Dashboard; products: readonly Product[]; onPick: (code: string) => void }) {
   const [showAll, setShowAll] = useState(false);
-  const entries = showAll ? dashboard.recent : dashboard.recent.slice(0, FIRST_ENTRIES);
+  // '' is no day picked: the newest entries, whatever their day.
+  const [day, setDay] = useState('');
+  const [dayLoad, setDayLoad] = useState<DayLoad>({ kind: 'loading' });
   const byCode = new Map(products.map((product) => [product.code, product]));
+
+  useEffect(() => {
+    if (day === '') return;
+    let current = true;
+    setDayLoad({ kind: 'loading' });
+    void api.entriesOn(day).then((result) => {
+      if (current) setDayLoad(result.ok ? { kind: 'ready', entries: result.data.entries } : { kind: 'failed', message: result.error.message });
+    });
+    // A day picked after this one takes over: this one's answer is then dropped.
+    return () => { current = false; };
+    // Asked again when the page is refreshed, which brings a new dashboard.
+  }, [day, dashboard]);
+
+  const entries = day !== '' ? (dayLoad.kind === 'ready' ? dayLoad.entries : []) : showAll ? dashboard.recent : dashboard.recent.slice(0, FIRST_ENTRIES);
   return (
     <>
-      {dashboard.counters.length === 0 && <p className="hint">Nothing is counted yet in the stocktake of {formatDay(dashboard.countDate)}.</p>}
+      {dashboard.counters.length === 0 && day === '' && <EmptyState>Nothing is counted yet in the stocktake of {formatDay(dashboard.countDate)}.</EmptyState>}
       {dashboard.counters.length > 0 && (
         <ul className="people" aria-label="Who has counted">
           {dashboard.counters.map((person) => (
@@ -237,49 +278,90 @@ export function ActivityPanel({ dashboard, products, onPick }: { dashboard: Dash
         </ul>
       )}
 
+      {/* The calendar: one day's entries, all of them. Without a day, the newest entries. */}
+      <div className="day-filter">
+        <label htmlFor="activity-day">Show one day</label>
+        <input id="activity-day" type="date" value={day} max={dashboard.today} onChange={(event) => setDay(event.target.value)} />
+        {day !== '' && (
+          <button type="button" className="button small quiet" onClick={() => setDay('')}>
+            <Icon name="close" size={16} />
+            All days
+          </button>
+        )}
+      </div>
+      <div role="status" aria-live="polite">
+        {day !== '' && dayLoad.kind === 'loading' && <p className="hint">Loading {formatDay(day)}…</p>}
+        {day !== '' && dayLoad.kind === 'ready' && dayLoad.entries.length > 0 && (
+          <p className="hint">{dayLoad.entries.length} {dayLoad.entries.length === 1 ? 'entry' : 'entries'} on {formatDay(day)}.</p>
+        )}
+        {day !== '' && dayLoad.kind === 'ready' && dayLoad.entries.length === 0 && <EmptyState>Nothing was entered on {formatDay(day)}.</EmptyState>}
+      </div>
+      {day !== '' && dayLoad.kind === 'failed' && <p className="notice error" role="alert">{dayLoad.message}</p>}
+
       {byDay(entries, new Date()).map((group) => (
         <section key={group.day} aria-label={group.day}>
           <h4 className="day-title">{group.day}</h4>
           <ul className="admin-list">
-            {group.entries.map((entry, index) => {
-              const words = ENTRY_WORDS[entry.kind];
-              return (
-                <li key={`${entry.at}-${entry.code}-${index}`}>
-                  <button type="button" className="admin-row" onClick={() => onPick(entry.code)} disabled={!byCode.has(entry.code)}>
-                    <Avatar name={entry.counter} />
-                    <span className="admin-row-text">
-                      <strong>{entry.name}</strong>
-                      <small>{entry.counter} {words.verb} {entry.pieces} · {entry.location} · {timeOf(entry.at)}</small>
-                      {entry.note && <small className="entry-note">{entry.note}</small>}
-                    </span>
-                    <span className="admin-row-figure">
-                      <span className={`badge kind-${entry.kind}`}>{words.badge}</span>
-                      {entry.confidence === 'Low' && <span className="badge low">Unsure</span>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {group.entries.map((entry, index) => (
+              <li key={`${entry.at}-${entry.code}-${index}`}>
+                <EntryRow entry={entry} listed={byCode.has(entry.code)} onPick={onPick} />
+              </li>
+            ))}
           </ul>
         </section>
       ))}
-      {!showAll && dashboard.recent.length > FIRST_ENTRIES && (
+      {day === '' && !showAll && dashboard.recent.length > FIRST_ENTRIES && (
         <button type="button" className="button small quiet wide" onClick={() => setShowAll(true)}>Show {dashboard.recent.length - FIRST_ENTRIES} more</button>
       )}
-      {showAll && <p className="hint">The newest {dashboard.recent.length} entries. Every entry is in the Sheet's Counts and Adjustments tabs.</p>}
+      {day === '' && showAll && <p className="hint">The newest {dashboard.recent.length} entries. For an earlier day, pick it on the calendar above.</p>}
     </>
+  );
+}
+
+/**
+ * One entry: the product, what was done and how many, on one line. The rest (who, where, when, the
+ * note) folds away under it, with the way into the product.
+ */
+function EntryRow({ entry, listed, onPick }: { entry: DashboardEntry; listed: boolean; onPick: (code: string) => void }) {
+  const words = ENTRY_WORDS[entry.kind];
+  return (
+    <details className="entry">
+      <summary>
+        <Avatar name={entry.counter} />
+        <span className="admin-row-text">
+          <strong>{entry.name}</strong>
+          <small>{words.verb} {entry.pieces}</small>
+        </span>
+        <span className="admin-row-figure">
+          <span className={`badge kind-${entry.kind}`}>{words.badge}</span>
+          {entry.confidence === 'Low' && <span className="badge low">Unsure</span>}
+        </span>
+      </summary>
+      <div className="entry-more">
+        <dl className="facts">
+          <div><dt>By</dt><dd>{entry.counter}</dd></div>
+          <div><dt>Where</dt><dd>{entry.location}</dd></div>
+          <div><dt>When</dt><dd>{formatDay(entry.at.slice(0, 10))}, {timeOf(entry.at)}</dd></div>
+          {entry.confidence && <div><dt>Confidence</dt><dd>{entry.confidence}</dd></div>}
+          {entry.note && <div><dt>Note</dt><dd className="entry-note">{entry.note}</dd></div>}
+        </dl>
+        <button type="button" className="button small" onClick={() => onPick(entry.code)} disabled={!listed}>
+          <Icon name="box" size={18} />
+          {listed ? 'Open the product' : 'No longer listed'}
+        </button>
+      </div>
+    </details>
   );
 }
 
 /* ---------- Products ---------- */
 
-export function ProductsPanel({ bootstrap, dashboard, filter, onFilter, onPick, onAdd }: {
+export function ProductsPanel({ bootstrap, dashboard, filter, onFilter, onPick }: {
   bootstrap: Bootstrap;
   dashboard: Dashboard;
   filter: ProductFilter;
   onFilter: (filter: ProductFilter) => void;
   onPick: (code: string) => void;
-  onAdd: () => void;
 }) {
   const [search, setSearch] = useState('');
   const rows = new Map(dashboard.stock.map((row) => [row.code, row]));
@@ -288,12 +370,6 @@ export function ProductsPanel({ bootstrap, dashboard, filter, onFilter, onPick, 
   const shown = searched.filter((product) => keepsProduct(filter, product, rows.get(product.code), counted));
   return (
     <>
-      <div className="button-row">
-        <button type="button" className="button primary" onClick={onAdd}>
-          <Icon name="plus" />
-          Add a product
-        </button>
-      </div>
       <div className="product-search">
         <label htmlFor="admin-search" className="visually-hidden">Search products</label>
         <input id="admin-search" type="search" placeholder="Search by name, size, brand or barcode" autoComplete="off" enterKeyHint="search" value={search} onChange={(event) => setSearch(event.target.value)} />

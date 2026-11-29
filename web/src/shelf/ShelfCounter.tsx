@@ -30,17 +30,19 @@ type ShelfCountButtonProps = {
   phrase?: string | undefined;
   /** The pieces counted, once the counter has checked them. */
   onUse: (pieces: number) => void;
+  /** Given, the button is off, and this is the id of the words on screen that say what is still needed. */
+  waitingOn?: string | undefined;
 };
 
 /**
  * Opens the shelf counter: the shop's Mac outlines every item in a photo that matches a few words
  * or one marked example, the counter corrects the outlines by tapping, and the number is handed back.
  */
-export function ShelfCountButton({ photoUrl = null, phrase = '', onUse }: ShelfCountButtonProps) {
+export function ShelfCountButton({ photoUrl = null, phrase = '', onUse, waitingOn }: ShelfCountButtonProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="button small quiet shelf-open" onClick={() => setOpen(true)}>
+      <button type="button" className="button small quiet shelf-open" disabled={waitingOn !== undefined} aria-describedby={waitingOn} onClick={() => setOpen(true)}>
         <Icon name="camera" size={18} />
         Count with outlines
       </button>

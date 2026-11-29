@@ -229,13 +229,25 @@ export function ProductForm({ product, countedPieces, canDelete, photoLimit, cur
 
       <fieldset className="product-photo" ref={photoSection}>
         <legend>{onePhotoOnly ? 'Product photo' : 'Product photos'}</legend>
-        <p className="hint">
-          {onePhotoOnly
-            ? 'A clean photo of one item, front label showing. Use the camera or upload button at the bottom right.'
-            : `Up to ${photoLimit}: the front, sides, top, base or anything else worth checking. Add them with the camera or upload button at the bottom right; the X removes one.`}{' '}
-          Stored in Google Drive, separately from count photos.
-        </p>
-        <PhotoCarousel photos={photos} onShowing={handleShowing} showIndex={jumpTo} />
+        <PhotoCarousel
+          photos={photos}
+          onShowing={handleShowing}
+          showIndex={jumpTo}
+          // With no photo yet, an empty frame with a plus stands where the photos will be: tapping it
+          // picks the first. From then on the photos are a carousel, and more are added with the round
+          // buttons at the bottom right.
+          empty={(
+            <label className={`photo-empty${activity !== 'idle' ? ' disabled' : ''}`}>
+              <span className="photo-empty-frame" aria-hidden="true">
+                <Icon name="image" size={44} />
+                <span className="photo-empty-plus"><Icon name="plus" size={20} /></span>
+              </span>
+              <strong>{onePhotoOnly ? 'Add a photo' : 'Add photos'}</strong>
+              <small>Tap to choose {onePhotoOnly ? 'one' : 'one or more'} from this phone</small>
+              <input type="file" accept="image/*" multiple={!onePhotoOnly} className="visually-hidden" disabled={activity !== 'idle'} onChange={handlePhoto} />
+            </label>
+          )}
+        />
         {(kept.length !== (product?.imageUrls.length ?? 0) || added.length > 0) && (
           <p className="hint warn">Photo changes are kept when you tap Save product.</p>
         )}
@@ -251,21 +263,25 @@ export function ProductForm({ product, countedPieces, canDelete, photoLimit, cur
         value={values}
         nameReadOnly={product !== null}
         nameHint={product ? 'Rename products in the Sheet: the Stock tab matches hand counts by this name.' : undefined}
+        boxed
         onChange={change}
       />
-      <div className="grid-2">
-        <NumberField label="Pieces per bag, sack or carton" value={values.packSize} onChange={(packSize) => change({ packSize })} />
-        <NumberField label="Reorder level (pieces)" value={values.reorderLevel} onChange={(reorderLevel) => change({ reorderLevel })} />
+      {/* How the product is packed, when to reorder it and what it sells for: one group, in a bordered box. */}
+      <div className="field-group">
+        <div className="grid-2">
+          <NumberField label="Pieces per bag, sack or carton" value={values.packSize} onChange={(packSize) => change({ packSize })} />
+          <NumberField label="Reorder level (pieces)" value={values.reorderLevel} onChange={(reorderLevel) => change({ reorderLevel })} />
+        </div>
+        {hasPrices && (
+          <PriceFields
+            value={price}
+            currencies={currencies}
+            error={priceRead.ok ? undefined : priceRead.error}
+            hint="Optional. Leave it empty if the price is not decided yet."
+            onChange={setPrice}
+          />
+        )}
       </div>
-      {hasPrices && (
-        <PriceFields
-          value={price}
-          currencies={currencies}
-          error={priceRead.ok ? undefined : priceRead.error}
-          hint="Optional. Leave it empty if the price is not decided yet."
-          onChange={setPrice}
-        />
-      )}
 
       {problems.length > 0 && (
         <ul className="problems" id="product-problems">

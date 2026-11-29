@@ -7,12 +7,14 @@ type ProductDetailFieldsProps = {
   onChange: (change: Partial<ProductDetails>) => void;
   nameReadOnly?: boolean;
   nameHint?: string;
+  /** On the product form, the fields under the name sit together in a bordered box. */
+  boxed?: boolean;
   /** What is wrong, shown under each field it is about. */
   errors?: DetailErrors;
 };
 
 /** Every product detail, editable. Used when adding a product and when a count finds a new one. */
-export function ProductDetailFields({ value, onChange, nameReadOnly = false, nameHint, errors = {} }: ProductDetailFieldsProps) {
+export function ProductDetailFields({ value, onChange, nameReadOnly = false, nameHint, boxed = false, errors = {} }: ProductDetailFieldsProps) {
   const moreFilled = filledCount(value, MORE_KEYS);
   // A mistake in a field under "More details" opens it, so the message is not hidden.
   const moreHasError = MORE_KEYS.some((key) => errors[key]);
@@ -20,6 +22,8 @@ export function ProductDetailFields({ value, onChange, nameReadOnly = false, nam
   return (
     <>
       <TextField label="Name" value={value.name} readOnly={nameReadOnly} hint={nameHint} error={errors.name} onChange={(name) => onChange({ name })} />
+      {/* Size, category, barcode, expiry and QR code: one group, boxed on the product form. */}
+      <div className={boxed ? 'field-group' : undefined}>
       <div className="grid-2">
         {MAIN_FIELDS.map((field) => (
           <TextField
@@ -41,6 +45,7 @@ export function ProductDetailFields({ value, onChange, nameReadOnly = false, nam
         error={errors.qrCode}
         onChange={(qrCode) => onChange({ qrCode })}
       />
+      </div>
 
       <details className="disclosure" {...(moreHasError ? { open: true } : {})}>
         <summary>

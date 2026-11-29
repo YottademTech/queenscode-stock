@@ -110,13 +110,19 @@ export function ProductsFlow({ bootstrap, onSaved }: ProductsFlowProps) {
   };
 
   return (
-    <section aria-labelledby="products-heading">
+    <section aria-labelledby="products-heading" className="under-float">
       <h2 id="products-heading">Products</h2>
       <NoticeBox notice={notice} />
-      <div className="button-row">
-        <button type="button" className="button primary" onClick={() => { setNotice(null); setEditing({ kind: 'adding' }); }}>
-          <Icon name="plus" />
-          Add a product
+      {/* Floats at the bottom right of the screen, where the Photo screen keeps its add-by-hand button. */}
+      <div className="corner-float">
+        <button
+          type="button"
+          className="button primary icon-button"
+          aria-label="Add a product"
+          title="Add a product"
+          onClick={() => { setNotice(null); setEditing({ kind: 'adding' }); }}
+        >
+          <Icon name="plus" size={28} />
         </button>
       </div>
 

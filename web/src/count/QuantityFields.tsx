@@ -1,5 +1,5 @@
 import { FieldError, NumberField } from '../shared/fields';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ShelfCountButton } from '../shelf/ShelfCounter';
 import { ANY_PACK, type Container } from './containers';
 import type { Quantities } from './countState';
@@ -16,18 +16,23 @@ type QuantityFieldsProps = {
   /**
    * Given where the shop's Mac can count from a photo: the pieces can then be counted with outlines
    * and filled in. `photoUrl` is the photo this count came from, when there is one, and `phrase` the
-   * words it was counted by, after a hover count.
+   * words it was counted by, after a hover count. `waitingOn` keeps the button off, and names the
+   * words on screen that say what is still needed.
    */
-  shelf?: { photoUrl: string | null; phrase?: string | undefined };
+  shelf?: { photoUrl: string | null; phrase?: string | undefined; waitingOn?: string | undefined };
+  /** Shown under the boxes at the right, on the line of the Count with outlines button: the form's total. */
+  beside?: ReactNode;
 };
 
 /** On a shelf this is one "Pieces" box. In the warehouse it asks for full bags or sacks as well. */
-export function QuantityFields({ value, container, recordedPackSize, onChange, errors = {}, shelf }: QuantityFieldsProps) {
+export function QuantityFields({ value, container, recordedPackSize, onChange, errors = {}, shelf, beside }: QuantityFieldsProps) {
   const id = useId();
   // Packs already on the row (Claude saw a closed carton on a shelf) are never hidden.
   const showsPacks = container !== null || value.fullCartons > 0 || value.packSize !== null;
   const unit = container ?? ANY_PACK;
-  const outlines = shelf && <ShelfCountButton photoUrl={shelf.photoUrl} phrase={shelf.phrase} onUse={(pieces) => onChange({ loosePieces: pieces })} />;
+  const button = shelf && <ShelfCountButton photoUrl={shelf.photoUrl} phrase={shelf.phrase} waitingOn={shelf.waitingOn} onUse={(pieces) => onChange({ loosePieces: pieces })} />;
+  // With something to show beside it, the button and that share one line: the button left, the other right.
+  const outlines = beside ? <div className="quantity-foot">{button}{beside}</div> : button;
 
   if (!showsPacks) {
     return (

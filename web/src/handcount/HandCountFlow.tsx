@@ -48,7 +48,9 @@ export function HandCountFlow({ bootstrap, counter, onSaved, presetProductCode }
     // Full packs with no size count as nothing yet; the message on the pack size already says why.
     pieces: kind !== 'correct' && quantity === 0 && !packSizeMissing ? 'Enter how many pieces to add or remove.' : undefined,
   };
-  const hasErrors = Object.values(errors).some(Boolean);
+  // What still stands in the way, in the order of the form. Until this is empty the button stays off.
+  const missing = Object.values(errors).filter((error): error is string => !!error);
+  const hasErrors = missing.length > 0;
   const [showErrors, setShowErrors] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const signedOut = counter.trim() === '';
@@ -113,15 +115,23 @@ export function HandCountFlow({ bootstrap, counter, onSaved, presetProductCode }
 
         <fieldset className="choices">
           <legend>What is this entry?</legend>
-          {adjustmentKinds.map((option) => (
-            <label key={option} className="choice">
-              <input type="radio" name="adjustment-kind" value={option} checked={kind === option} onChange={() => setKind(option)} />
-              <span>
+          {/* The three kinds side by side. What the chosen one does is said once, under them. */}
+          <div className="choice-row">
+            {adjustmentKinds.map((option) => (
+              <label key={option} className="choice">
+                <input
+                  type="radio"
+                  name="adjustment-kind"
+                  value={option}
+                  checked={kind === option}
+                  aria-describedby={kind === option ? 'adjustment-kind-help' : undefined}
+                  onChange={() => setKind(option)}
+                />
                 <strong>{bootstrap.adjustmentTypes[option]}</strong>
-                <small>{KIND_HELP[option]}</small>
-              </span>
-            </label>
-          ))}
+              </label>
+            ))}
+          </div>
+          <p id="adjustment-kind-help" className="hint choice-help" role="status">{KIND_HELP[kind]}</p>
         </fieldset>
 
         {countingHint(location) && <p className="hint">{countingHint(location)}</p>}
@@ -130,20 +140,26 @@ export function HandCountFlow({ bootstrap, counter, onSaved, presetProductCode }
           container={container}
           recordedPackSize={product?.packSize ?? null}
           errors={showErrors ? { packSize: errors.packSize, pieces: errors.pieces } : {}}
-          shelf={offersShelfCount(bootstrap) ? { photoUrl: null } : undefined}
+          // Off until there is a product for the count to belong to; the list under the button below says so.
+          shelf={offersShelfCount(bootstrap) ? { photoUrl: null, waitingOn: product ? undefined : 'adjustment-missing' } : undefined}
+          // The total sits on the same line as Count with outlines, at its right.
+          beside={<p className="total">Total <strong>{quantity}</strong> pieces</p>}
           onChange={(change) => setQuantities({ ...quantities, ...change })}
         />
-        <p className="total">
-          Total <strong>{quantity}</strong> pieces
-        </p>
 
         <TextField label="Reason (optional)" value={reason} placeholder="Hidden behind other bottles, damaged, expired…" onChange={setReason} />
 
         {signedOut && <p className="field-error">Sign in again with your name.</p>}
-        <button type="submit" className="button primary wide" disabled={isSaving || signedOut}>
+        {/* Off until everything needed is filled in. What is missing is listed, as a disabled button cannot say. */}
+        <button type="submit" className="button primary wide" disabled={isSaving || signedOut || hasErrors} aria-describedby={hasErrors ? 'adjustment-missing' : undefined}>
           <Icon name="check" />
-          {isSaving ? 'Saving…' : 'Save to the Sheet'}
+          {isSaving ? 'Updating…' : 'Update inventory'}
         </button>
+        {/* What is still needed, for the buttons it keeps off. An empty form's "choose the product" is
+            plain from the form itself, so it is only read out to those who cannot see the form; what
+            comes up later (pieces to add, a pack size) is written under the button. */}
+        {hasErrors && <p id="adjustment-missing" className="visually-hidden">{missing.join(' ')}</p>}
+        {missing.filter((problem) => problem !== errors.product).map((problem) => <p key={problem} className="hint button-needs">{problem}</p>)}
       </form>
       <NoticeBox notice={notice} />
     </section>

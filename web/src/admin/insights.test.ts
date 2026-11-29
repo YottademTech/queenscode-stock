@@ -10,7 +10,7 @@ const product = (code: string, overrides: Partial<Product> = {}): Product =>
   productSchema.parse({ ...emptyDetails(), name: `Product ${code}`, code, packSize: null, reorderLevel: null, imageUrl: '', ...overrides });
 
 const row = (code: string, total: number, overrides: Partial<Dashboard['stock'][number]> = {}): Dashboard['stock'][number] => ({
-  code, name: `Product ${code}`, locations: [], total, photoTotal: total, difference: 0, reorderLevel: null, status: 'OK', review: '', ...overrides,
+  code, name: `Product ${code}`, locations: [], total, photoTotal: total, difference: 0, reorderLevel: null, status: 'OK', review: '', lastCountedBy: '', ...overrides,
 });
 
 const dashboard = (overrides: Partial<Dashboard> = {}): Dashboard => ({
