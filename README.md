@@ -77,8 +77,7 @@ photo away; **Auto off** leaves the button to the counter. The beep is per photo
 ## Counting from a video
 
 For stock that is put down any way (rows behind rows, pieces lying down, small piles), one photo
-hides part of it. Switch on **Count from a video** on the Photo screen, or choose **Video set** in
-the camera. Then, for one product at a time:
+hides part of it. Choose **Video set** in the camera. Then, for one product at a time:
 
 1. Tap the red button and move the phone slowly around the stock for a few seconds: from the
    front, from above, from the sides. Pause a moment at each angle. Tap again to stop (it stops by
@@ -137,14 +136,14 @@ The button appears only when the deployed Apps Script supports it.
 
 ## Front and back photos
 
-On the Photo screen, **Add front and back photos** groups photos into a set: the first photo is the
+Photos taken together are a set: the first photo is the
 one counted, and up to three more (the front and back of one item, a marking on a sack) are read
 for details. The whole set goes to Claude as one request, so one request returns the count and the
 details. In the camera, tap **Next** to move to the next product; with Upload, tap **Count this set**.
 
-The option is off until someone switches it on, and each phone remembers its own choice. The camera
-shows the same choice as **One by one** or **Stock, front, back**, so it can be seen and changed
-where the photos are taken. With it off, every photo is counted on its own: a close-up of a back
+Sets are on unless someone chooses otherwise, and each phone remembers its own choice. It is chosen
+in the camera, where the photos are taken: **One by one**, **Photo set** (shown as **Stock, front,
+back** where video is not offered) or **Video set**. With **One by one**, every photo is counted on its own: a close-up of a back
 label sent that way comes back as a separate product with one piece.
 
 - Claude counts from the first photo only, and still counts products no close-up shows.

@@ -6,7 +6,7 @@ import { createRequestIds, newId } from '../lib/id';
 import { COUNT_PHOTO_EDGE, preparePhoto, type PreparedPhoto } from '../lib/image';
 import { submitSave } from '../lib/saves';
 import { unlockSounds } from '../lib/sounds';
-import { NoticeBox, PhotoButtons, SelectField, SwitchField, type Notice } from '../shared/fields';
+import { NoticeBox, PhotoButtons, SelectField, type Notice } from '../shared/fields';
 import { Icon } from '../shared/Icon';
 import { CameraSheet, canUseCamera, type CameraCount, type CaptureMode } from './CameraSheet';
 import { viewsThatFit } from './videoViews';
@@ -37,7 +37,8 @@ type CountFlowProps = { bootstrap: Bootstrap; counter: string; onSaved: () => vo
 export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
   const [state, dispatch] = useReducer(countReducer, emptyCount);
   const [location, setLocation] = useState(bootstrap.locations[0] ?? '');
-  // On unless the counter chose "One by one": photos taken together are one product's stock, front and back.
+  // On unless the counter chose "One by one" in the camera, where this is chosen: photos taken together are
+  // one product's stock, front and back.
   const [photoSets, setPhotoSets] = useState(() => rememberedChoice(PHOTO_SETS_KEY, true));
   const [videoCount, setVideoCount] = useState(() => rememberedChoice(VIDEO_COUNT_KEY, false));
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -221,7 +222,7 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
       setNotice({ tone: 'error', text: `${plural(unreadable, 'file', 'files')} could not be opened as a photo.` });
     } else if (!usingSets && files.length > 1 && files.length <= setLimit) {
       // The same photos would have made one set, so say which way they went.
-      setNotice({ tone: 'info', text: `These ${files.length} photos are each counted on their own. For one product's stock, front and back, switch on "Add front and back photos" first.` });
+      setNotice({ tone: 'info', text: `These ${files.length} photos are each counted on their own. For one product's stock, front and back, open the camera and choose a set there first.` });
     }
   };
 
@@ -292,23 +293,6 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
       <SelectField label="Where are you counting from?" value={location} options={bootstrap.locations} onChange={setLocation} />
       {countingHint(location) && <p className="hint">{countingHint(location)}</p>}
 
-      {setLimit > 1 && (
-        <SwitchField
-          label="Add front and back photos"
-          hint={`The first photo is counted. Up to ${setLimit - 1} more of the same product, such as its front and back, fill in its details in the same request.`}
-          checked={photoSets}
-          onChange={handlePhotoSetsChange}
-        />
-      )}
-      {usingSets && viewLimit > 1 && (
-        <SwitchField
-          label="Count from a video"
-          hint={`In the camera, move the phone slowly around the stock instead of taking one photo. Up to ${viewLimit} views from different angles are counted together, so stock behind the front row can be seen.`}
-          checked={videoCount}
-          onChange={handleVideoCountChange}
-        />
-      )}
-
       <details className="tips">
         <summary>How to take a photo that can be counted</summary>
         <ul>
@@ -317,8 +301,8 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
           <li>Bags and sacks: step back so every one in the pile shows. The full ones are counted; you enter the pieces in each.</li>
           <li>Open bags and sacks are not full ones. Count what is left inside as loose pieces.</li>
           <li>Keep variants apart. Rich Glow black and Rich Glow yellow are different products.</li>
-          {setLimit > 1 && <li>With front and back photos on: take the stock first, then close-ups of one item, label filling the frame, and the barcode close enough to read its digits. Only the first photo is counted.</li>}
-          {viewLimit > 1 && <li>Counting from a video: one product at a time. Move slowly, a few seconds, from the front, from above and from the sides, so every piece shows in at least one view. Pause a moment at each angle: a still view is a sharp one.</li>}
+          {setLimit > 1 && <li>In a set: take the stock first, then close-ups of one item, label filling the frame, and the barcode close enough to read its digits. Only the first photo is counted.</li>}
+          {viewLimit > 1 && <li>Counting from a video (Video set, in the camera): one product at a time. Move slowly, a few seconds, from the front, from above and from the sides, so every piece shows in at least one view. Pause a moment at each angle: a still view is a sharp one.</li>}
         </ul>
       </details>
 

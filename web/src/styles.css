@@ -636,21 +636,6 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .waiting-saves { margin: 0.4rem 0; display: grid; gap: 0.3rem; font-size: 0.9rem; }
 .waiting-saves li { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-content: space-between; }
 
-/* The on/off choice for saving counts unattended: a sliding switch, black and gold when on. */
-.switch { display: flex; gap: 0.85rem; align-items: center; padding: 0.85rem 1rem; margin: 0.85rem 0; background: var(--surface); border-radius: var(--round-m); box-shadow: var(--lift); cursor: pointer; }
-.switch span { flex: 1; display: flex; flex-direction: column; }
-.switch small { color: var(--muted); line-height: 1.35; }
-.switch input {
-  -webkit-appearance: none; appearance: none; order: 2; flex: none; position: relative; margin: 0; width: 3.1rem; height: 1.85rem;
-  border-radius: 10rem; background: var(--field-line); cursor: pointer; transition: background-color 0.25s var(--ease);
-}
-.switch input::before {
-  content: ''; position: absolute; top: 0.2rem; left: 0.2rem; width: 1.45rem; height: 1.45rem; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); transition: transform 0.25s var(--ease);
-}
-.switch input:checked { background: var(--black); }
-.switch input:checked::before { transform: translateX(1.25rem); background: var(--gold-shine); }
-
 .progress { font-size: 0.9rem; font-weight: 600; min-height: 1.3rem; margin: 0.5rem 0; }
 
 .saved-list { background: var(--surface); border-radius: var(--round-m); box-shadow: var(--lift); margin: 0.6rem 0; }
