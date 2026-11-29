@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../api/client';
-import type { EncodedImage } from '../api/contract';
+import type { EncodedImage, ShelfAnswer } from '../api/contract';
 import { COUNT_PHOTO_EDGE, preparePhoto } from '../lib/image';
 import { NoticeBox, PhotoButtons, type Notice } from '../shared/fields';
 import { Icon } from '../shared/Icon';
@@ -44,18 +44,31 @@ export function ShelfCountButton({ photoUrl = null, phrase = '', onUse }: ShelfC
         <Icon name="camera" size={18} />
         Count with outlines
       </button>
-      {/* Outside the form it was opened from, so nothing typed here can submit that form. */}
-      {open && createPortal(
-        <ShelfCounterSheet startPhotoUrl={photoUrl} startPhrase={phrase} onClose={() => setOpen(false)} onUse={(pieces) => { onUse(pieces); setOpen(false); }} />,
-        document.body,
-      )}
+      {open && <ShelfCountSheet startPhotoUrl={photoUrl} startPhrase={phrase} onClose={() => setOpen(false)} onUse={(pieces) => { onUse(pieces); setOpen(false); }} />}
     </>
   );
 }
 
-type SheetProps = { startPhotoUrl: string | null; startPhrase: string; onUse: (pieces: number) => void; onClose: () => void };
+type SheetProps = {
+  startPhotoUrl: string | null;
+  startPhrase: string;
+  /** What the Mac already found in that photo by those words: shown as the sheet opens, with nothing asked again. */
+  startAnswer?: ShelfAnswer;
+  /** True when the photo is the one being checked, as after a hover count's video: no other can be put in its place. */
+  fixedPhoto?: boolean;
+  title?: string;
+  onUse: (pieces: number) => void;
+  onClose: () => void;
+};
 
-function ShelfCounterSheet({ startPhotoUrl, startPhrase, onUse, onClose }: SheetProps) {
+/** The sheet itself, over whatever is on screen. It is put outside the form it was opened from, so nothing typed here can submit that form. */
+export function ShelfCountSheet(props: SheetProps) {
+  return createPortal(<ShelfCounterSheet {...props} />, document.body);
+}
+
+const FOUND_NONE = 'It found none. Try other words, like the colour and shape ("white bottle"), or show it one item.';
+
+function ShelfCounterSheet({ startPhotoUrl, startPhrase, startAnswer, fixedPhoto = false, title = 'Count with outlines', onUse, onClose }: SheetProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const overlay = useRef<SVGSVGElement>(null);
@@ -89,7 +102,10 @@ function ShelfCounterSheet({ startPhotoUrl, startPhrase, onUse, onClose }: Sheet
     shelfPhoto(startPhotoUrl).then((loaded) => {
       if (!alive.current) return;
       setPhoto((current) => current ?? loaded);
-      if (startPhrase.trim() !== '') void count(null, loaded, startPhrase);
+      if (startAnswer) {
+        setReading(newReading(startAnswer));
+        if (startAnswer.items.length === 0) setNotice({ tone: 'info', text: FOUND_NONE });
+      } else if (startPhrase.trim() !== '') void count(null, loaded, startPhrase);
     }, () => {});
   }, [startPhotoUrl]);
 
@@ -134,7 +150,7 @@ function ShelfCounterSheet({ startPhotoUrl, startPhrase, onUse, onClose }: Sheet
         tone: 'info',
         text: withExample
           ? 'It found nothing like the item you marked. Drag the box closely around one whole item, or take the photo closer.'
-          : 'It found none. Try other words, like the colour and shape ("white bottle"), or show it one item.',
+          : FOUND_NONE,
       });
     }
   };
@@ -202,7 +218,7 @@ function ShelfCounterSheet({ startPhotoUrl, startPhrase, onUse, onClose }: Sheet
     >
       <div className="drawer-panel">
         <div className="drawer-head">
-          <h3 id={`${id}-title`}>Count with outlines</h3>
+          <h3 id={`${id}-title`}>{title}</h3>
           <button type="button" className="drawer-close" aria-label="Close without using the count" onClick={() => dialog.current?.close()}>
             <Icon name="close" size={22} />
           </button>
@@ -239,7 +255,7 @@ function ShelfCounterSheet({ startPhotoUrl, startPhrase, onUse, onClose }: Sheet
           {marking && <p className="hint" role="status">Drag a box closely around one whole item on the photo.</p>}
           {/* The two large cards ask for the first photo. After it, a small button changes it, and the
               words and the count stay close under the photo. */}
-          {photo ? (
+          {fixedPhoto ? null : photo ? (
             <label className={`button small quiet shelf-change${busy ? ' disabled' : ''}`}>
               <Icon name="camera" size={18} />
               Use another photo

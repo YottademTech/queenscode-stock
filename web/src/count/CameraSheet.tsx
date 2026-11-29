@@ -58,6 +58,8 @@ type CameraSheetProps = {
     taken: number; limit: number; onNext: () => void;
     /** The count of the stock photo just taken, or null when there is none to show. */
     count: CameraCount | null;
+    /** Given when the count can be looked at more closely: after a hover count, its outlines. */
+    onShowCount?: (() => void) | undefined;
     /** Throws away the open set's photos, to take the stock photo again. */
     onRetake: () => void;
   };
@@ -161,7 +163,8 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
   const videoRunning = recording !== null;
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !videoRunning) onClose();
+      // Escape closes whatever is on top first: a sheet open over the camera, then the camera.
+      if (event.key === 'Escape' && !videoRunning && !document.querySelector('dialog[open]')) onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -444,8 +447,13 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
         {set && count && set.taken > 0 && (
           <p className={`camera-count ${count.kind}`} role="status" aria-live="polite">
             {count.kind === 'counting' && 'Counting…'}
-            {count.kind === 'failed' && 'Not counted yet. It is counted when you tap Next.'}
-            {count.kind === 'done' && (count.nothing ? 'Nothing to count was seen. Tap Retake to try again.' : (
+            {count.kind === 'failed' && `Not counted yet. It is counted when you tap ${usesVideo ? 'Finish' : 'Next'}.`}
+            {count.kind === 'done' && (count.nothing ? 'Nothing to count was seen. Tap Retake to try again.' : set.onShowCount ? (
+              <button type="button" className="camera-count-open" onClick={set.onShowCount}>
+                <strong>{count.headline}</strong>
+                {count.label && <small>{count.label}</small>}
+              </button>
+            ) : (
               <>
                 <strong>{count.headline}</strong>
                 {count.label && <small>{count.label}</small>}

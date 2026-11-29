@@ -1,4 +1,4 @@
-import { DETAIL_KEYS, type Confidence, type CountAnalysis, type CountRowInput, type DetailKey, type EncodedImage, type Product, type ProductDetails } from '../api/contract';
+import { DETAIL_KEYS, type Confidence, type CountAnalysis, type CountRowInput, type DetailKey, type EncodedImage, type Product, type ProductDetails, type ShelfAnswer } from '../api/contract';
 import type { PreparedPhoto } from '../lib/image';
 import { detailErrors, detailProblems, emptyDetails, pickDetails, trimDetails, type DetailErrors } from '../products/details';
 import type { Container } from './containers';
@@ -22,6 +22,27 @@ export type FirstLook =
   | { kind: 'done'; note: string; rows: readonly CountRow[] }
   | { kind: 'failed' };
 
+/**
+ * The look at a hover count's video, asked for the moment it ends: the shop's Mac says what one
+ * piece looks like and counts the pieces in every view. `checked` is the number the counter settled
+ * on after seeing the outlines on the phone, or null while they have not.
+ */
+export type OutlineLook =
+  | { kind: 'wanted' }
+  | { kind: 'counting' }
+  | { kind: 'done'; phrase: string; counts: readonly number[]; answer: ShelfAnswer; checked: number | null }
+  | { kind: 'failed' };
+
+/** How many pieces a finished look stands for: what the counter settled on, else the most found in one view. */
+export function lookPieces(look: Extract<OutlineLook, { kind: 'done' }>): number {
+  return look.checked ?? Math.max(...look.counts);
+}
+
+/** True while a hover count's look is on its way: its set is not sent for reading until the count is in, or has failed. */
+export function awaitsLook(photo: Photo): boolean {
+  return photo.look?.kind === 'wanted' || photo.look?.kind === 'counting';
+}
+
 export type Photo = {
   id: string;
   previewUrl: string;
@@ -41,6 +62,7 @@ export type Photo = {
   firstLook?: FirstLook;
   /** Set for a hover count: the shop's Mac counts the views by outlines and reads the close-ups. Otherwise Claude does. */
   countedBy?: 'outlines';
+  look?: OutlineLook;
 };
 
 export type CountRow = {
@@ -80,6 +102,12 @@ export type CountAction =
   | { type: 'firstLookStarted'; photoId: string }
   | { type: 'firstLookSucceeded'; photoId: string; note: string; rows: readonly CountRow[] }
   | { type: 'firstLookFailed'; photoId: string }
+  | { type: 'lookStarted'; photoId: string }
+  /** `stock` is the view the most was found in, shown for the video from now on. */
+  | { type: 'lookSucceeded'; photoId: string; phrase: string; counts: readonly number[]; answer: ShelfAnswer; stock: PreparedPhoto }
+  | { type: 'lookFailed'; photoId: string }
+  /** The counter saw the outlines on the phone and settled on a number. */
+  | { type: 'lookChecked'; photoId: string; pieces: number }
   | { type: 'detailPhotoRemoved'; photoId: string; index: number }
   | { type: 'openSetClosed' }
   | { type: 'readingStarted'; photoId: string }
@@ -144,6 +172,25 @@ export function countReducer(state: CountState, action: CountAction): CountState
     case 'firstLookFailed':
       // A set waiting on it is then counted the usual way.
       return withPhoto(state, action.photoId, (photo) => ({ ...photo, firstLook: { kind: 'failed' } }));
+
+    case 'lookStarted':
+      return withPhoto(state, action.photoId, (photo) => ({ ...photo, look: { kind: 'counting' } }));
+
+    case 'lookSucceeded':
+      // Only a look still waited for counts: the photo may have been removed meanwhile.
+      return withPhoto(state, action.photoId, (photo) => (photo.look?.kind !== 'counting' ? photo : {
+        ...photo,
+        image: action.stock.image,
+        previewUrl: action.stock.previewUrl,
+        look: { kind: 'done', phrase: action.phrase, counts: action.counts, answer: action.answer, checked: null },
+      }));
+
+    case 'lookFailed':
+      // Its set is then counted with the close-ups, the long way.
+      return withPhoto(state, action.photoId, (photo) => (photo.look?.kind !== 'counting' ? photo : { ...photo, look: { kind: 'failed' } }));
+
+    case 'lookChecked':
+      return withPhoto(state, action.photoId, (photo) => (photo.look?.kind !== 'done' ? photo : { ...photo, look: { ...photo.look, checked: action.pieces } }));
 
     case 'readingStarted':
       return withPhoto(state, action.photoId, (photo) => ({ ...photo, status: { kind: 'reading' } }));

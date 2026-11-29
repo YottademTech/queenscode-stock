@@ -11,9 +11,10 @@ import { Icon } from '../shared/Icon';
 import { CameraSheet, canUseCamera, type CameraCount, type CaptureMode } from './CameraSheet';
 import { viewsThatFit } from './videoViews';
 import { CountRowCard } from './CountRowCard';
+import { ShelfCountSheet } from '../shelf/ShelfCounter';
 import { ANY_PACK, containerAt, countingHint } from './containers';
 import {
-  awaitsFirstLook, countReducer, countSummary, handRow, rowErrors, emptyCount, groupByLocation, photoCount, rowProblems, rowsFromAnalysis, rowsPerProduct, savedCount,
+  awaitsFirstLook, awaitsLook, countReducer, countSummary, handRow, lookPieces, rowErrors, emptyCount, groupByLocation, photoCount, rowProblems, rowsFromAnalysis, rowsPerProduct, savedCount,
   toCountRowInput, viewCount, type CountRow, type Photo,
 } from './countState';
 
@@ -32,6 +33,8 @@ const VIDEO_COUNT_KEY = 'stock.videocount';
 
 /** Close-ups a hover count may hold after its video. The server allows as many (MAX_HOVER_DETAILS). */
 const HOVER_MOST_DETAILS = 6;
+/** Views kept from a hover count's video. Each takes the Mac about two seconds to count, and the count is waited for. */
+const HOVER_VIEWS = 5;
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -55,6 +58,10 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
   const [showHandErrors, setShowHandErrors] = useState(false);
   const startedPhotoIds = useRef(new Set<string>());
   const startedFirstLooks = useRef(new Set<string>());
+  const startedLooks = useRef(new Set<string>());
+  // The hover count whose outlines are open for checking, and those already shown once.
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const reviewed = useRef(new Set<string>());
   const requestIds = useRef(createRequestIds()).current;
 
   async function saveRows(rows: readonly CountRow[], place: string, requestId: string): Promise<boolean> {
@@ -83,7 +90,8 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
   useEffect(() => {
     const readingNow = state.photos.filter((photo) => photo.status.kind === 'reading').length;
     // A set closed without detail photos, whose first look is still on its way, needs no request of its own.
-    const next = state.photos.find((photo) => photo.status.kind === 'waiting' && !awaitsFirstLook(photo) && !startedPhotoIds.current.has(photo.id));
+    // Nor does a hover count whose video is still being counted: its close-ups go once the count is in, or has failed.
+    const next = state.photos.find((photo) => photo.status.kind === 'waiting' && !awaitsFirstLook(photo) && !awaitsLook(photo) && !startedPhotoIds.current.has(photo.id));
     if (!next || readingNow >= PHOTOS_READ_AT_ONCE) return;
 
     startedPhotoIds.current.add(next.id);
@@ -91,9 +99,13 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
     // With detail photos added, a video's views may no longer all fit in one request: then fewer go.
     const details = next.details.map((detail) => detail.image);
     const views = viewsThatFit([next.image, ...next.views.map((view) => view.image)], details, bootstrap.requestLimit);
-    // A hover count is read and counted on the shop's Mac. Everything else goes to Claude.
-    const read = next.countedBy === 'outlines' ? api.analyzeHover : api.analyzeCount;
-    void read(next.location, [...views, ...details], views.length).then((result) => {
+    // A hover count is read and counted on the shop's Mac. Everything else goes to Claude. With its
+    // video already counted, one picture of the stock is enough: the one the count was made in.
+    const look = next.look?.kind === 'done' ? next.look : null;
+    const reading = next.countedBy !== 'outlines' ? api.analyzeCount(next.location, [...views, ...details], views.length)
+      : look ? api.analyzeHover(next.location, [next.image, ...details], 1, { phrase: look.phrase, counts: [...look.counts], checked: look.checked })
+        : api.analyzeHover(next.location, [...views, ...details], views.length);
+    void reading.then((result) => {
       startedPhotoIds.current.delete(next.id);
       if (!result.ok) {
         dispatch({ type: 'readingFailed', photoId: next.id, message: result.error.message, retryable: PASSING_FAILURES.has(result.error.code) });
@@ -129,6 +141,32 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
       dispatch({ type: 'firstLookSucceeded', photoId: wanted.id, note: result.data.photoNote, rows: rowsFromAnalysis(wanted, result.data, newId) });
     });
   }, [state.photos]);
+
+  // A hover count's video is counted the moment it ends, while the counter takes the close-ups.
+  useEffect(() => {
+    const wanted = state.photos.find((photo) => photo.look?.kind === 'wanted' && !startedLooks.current.has(photo.id));
+    if (!wanted) return;
+
+    startedLooks.current.add(wanted.id);
+    dispatch({ type: 'lookStarted', photoId: wanted.id });
+    const views = [{ image: wanted.image, previewUrl: wanted.previewUrl }, ...wanted.views];
+    void api.hoverLook(views.map((view) => view.image)).then((result) => {
+      if (!result.ok) {
+        dispatch({ type: 'lookFailed', photoId: wanted.id });
+        return;
+      }
+      const { phrase, counts, answer, view } = result.data;
+      dispatch({ type: 'lookSucceeded', photoId: wanted.id, phrase, counts, answer, stock: views[view] ?? (views[0] as PreparedPhoto) });
+    });
+  }, [state.photos]);
+
+  // Its outlines open by themselves, once, while the counter is still in the camera with that product.
+  useEffect(() => {
+    const ready = state.photos.find((photo) => photo.look?.kind === 'done' && photo.status.kind === 'collecting' && !reviewed.current.has(photo.id));
+    if (!ready || !cameraOpen) return;
+    reviewed.current.add(ready.id);
+    setReviewId(ready.id);
+  }, [state.photos, cameraOpen]);
 
   // Photos that failed for lack of signal are sent again on their own, so the counter can keep
   // moving: after a pause, or as soon as the phone reports it is back online.
@@ -190,7 +228,8 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
     const photo: Photo = { id: newId(), ...prepared, views, details: [], location, failures: 0, status: { kind: 'waiting' } };
     if (hovering) {
       // Always a set, with room for more close-ups, and no first look: the count comes with the details.
-      dispatch({ type: 'setPhotoAdded', photo: { ...photo, countedBy: 'outlines' }, limit: 1 + HOVER_MOST_DETAILS });
+      // The look is asked for the video only: a close-up joins the open set as a picture, and brings nothing else.
+      dispatch({ type: 'setPhotoAdded', photo: { ...photo, countedBy: 'outlines', look: { kind: 'wanted' } }, limit: 1 + HOVER_MOST_DETAILS });
       return;
     }
     dispatch(usingSets ? { type: 'setPhotoAdded', photo, limit: setLimit, firstLook: fromCamera } : { type: 'photoAdded', photo });
@@ -219,6 +258,15 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
     : firstLook.kind === 'done'
       ? cameraHeadline(firstLook.rows)
       : firstLook.kind === 'failed' ? { kind: 'failed' } : { kind: 'counting' };
+
+  // The same, for a hover count: what the Mac counted in the video, by the words it counted by.
+  const look = openSet?.look;
+  const hoverCount: CameraCount | null = !look ? null
+    : look.kind === 'failed' ? { kind: 'failed' }
+      : look.kind !== 'done' ? { kind: 'counting' }
+        : { kind: 'done', headline: plural(lookPieces(look), 'piece', 'pieces'), label: `${look.phrase} · ${look.checked === null ? 'tap to see the outlines' : 'checked'}`, nothing: false };
+  const reviewPhoto = state.photos.find((photo) => photo.id === reviewId);
+  const review = reviewPhoto?.look?.kind === 'done' ? { photo: reviewPhoto, look: reviewPhoto.look } : null;
 
   const handleFiles = async (files: File[]) => {
     setNotice(null);
@@ -550,14 +598,30 @@ export function CountFlow({ bootstrap, counter, onSaved }: CountFlowProps) {
           location={location}
           progress={progress}
           sets={setLimit > 1 || hovering ? {
-            mode: captureMode, onModeChange: handleModeChange, viewLimit, requestLimit: bootstrap.requestLimit,
+            mode: captureMode, onModeChange: handleModeChange, viewLimit: hovering ? Math.min(viewLimit, HOVER_VIEWS) : viewLimit, requestLimit: bootstrap.requestLimit,
             taken: openSetSize, limit: hovering ? 1 + HOVER_MOST_DETAILS : setLimit, onNext: closeOpenSet,
-            count: cameraCount,
+            count: hovering ? hoverCount : cameraCount,
+            onShowCount: hovering && openSet?.look?.kind === 'done' ? () => setReviewId(openSet.id) : undefined,
             onRetake: () => { if (openSet) dispatch({ type: 'photoRemoved', photoId: openSet.id }); },
           } : undefined}
           onShot={(photo) => addPhoto(photo, true)}
           onVideo={addVideo}
           onClose={handleCameraClose}
+        />
+      )}
+
+      {/* What the Mac counted in a hover count's video, on the view it found most in: checked here,
+          tap by tap, before the close-ups are read. Closing it keeps the Mac's own number. */}
+      {review && (
+        <ShelfCountSheet
+          key={review.photo.id}
+          title="What the video counted"
+          startPhotoUrl={review.photo.previewUrl}
+          startPhrase={review.look.phrase}
+          startAnswer={review.look.answer}
+          fixedPhoto
+          onUse={(pieces) => { dispatch({ type: 'lookChecked', photoId: review.photo.id, pieces }); setReviewId(null); }}
+          onClose={() => setReviewId(null)}
         />
       )}
     </section>

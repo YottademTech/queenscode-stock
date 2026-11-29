@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CountAnalysis, Product } from '../api/contract';
 import { emptyDetails } from '../products/details';
 import {
-  awaitsFirstLook, countReducer, countSummary, flagIfCountsDiffer, handRow, detailsToFill, emptyCount, groupByLocation, photoCount, rowProblems, rowsFromAnalysis, rowsPerProduct,
+  awaitsFirstLook, awaitsLook, countReducer, countSummary, flagIfCountsDiffer, handRow, lookPieces, detailsToFill, emptyCount, groupByLocation, photoCount, rowProblems, rowsFromAnalysis, rowsPerProduct,
   savedCount, toCountRowInput, totalPieces, viewCount, type CountRow, type CountState, type Photo,
 } from './countState';
 
@@ -295,6 +295,49 @@ describe('a hover count: a video over the stock, counted by outlines on the shop
     expect(state.rows).toEqual([expect.objectContaining({ id: 'r1', loosePieces: 14, shelfPhrase: 'yellow bottle' })]);
     // The words are for the outlines only: they are not part of what is saved.
     expect(toCountRowInput(state.rows[0] as CountRow)).not.toHaveProperty('shelfPhrase');
+  });
+
+  const answer = { items: [{ box: [0, 0, 5, 5] as [number, number, number, number], score: 0.9 }], threshold: 0.7 };
+  const looking = (id: string): Photo => ({ ...hover(id), look: { kind: 'wanted' } });
+
+  it('counts the video the moment it ends, and shows the view the most was found in', () => {
+    let state = countReducer(emptyCount, { type: 'setPhotoAdded', photo: looking('h1'), limit: 7 });
+    expect(state.photos[0] && awaitsLook(state.photos[0])).toBe(true);
+    state = countReducer(state, { type: 'lookStarted', photoId: 'h1' });
+    // A close-up taken meanwhile joins the set and does not disturb the look.
+    state = countReducer(state, { type: 'setPhotoAdded', photo: looking('front'), limit: 7 });
+    expect(state.photos[0]).toMatchObject({ look: { kind: 'counting' }, details: [expect.anything()] });
+
+    state = countReducer(state, { type: 'lookSucceeded', photoId: 'h1', phrase: 'yellow bottle', counts: [12, 14, 13], answer, stock: view('h1-2') });
+    const [set] = state.photos;
+    expect(set).toMatchObject({ previewUrl: 'data:h1-2', look: { kind: 'done', phrase: 'yellow bottle', checked: null } });
+    expect(set && awaitsLook(set)).toBe(false);
+    expect(set?.look?.kind === 'done' && lookPieces(set.look)).toBe(14);
+
+    // The counter looks at the outlines and settles on another number.
+    state = countReducer(state, { type: 'lookChecked', photoId: 'h1', pieces: 15 });
+    const look = state.photos[0]?.look;
+    expect(look?.kind === 'done' && lookPieces(look)).toBe(15);
+  });
+
+  it('holds a set closed before its video is counted, and lets it go when the look fails', () => {
+    let state = countReducer(emptyCount, { type: 'setPhotoAdded', photo: looking('h1'), limit: 7 });
+    state = countReducer(state, { type: 'lookStarted', photoId: 'h1' });
+    state = countReducer(state, { type: 'openSetClosed' });
+    expect(state.photos[0]).toMatchObject({ status: { kind: 'waiting' } });
+    expect(state.photos[0] && awaitsLook(state.photos[0])).toBe(true);
+
+    state = countReducer(state, { type: 'lookFailed', photoId: 'h1' });
+    expect(state.photos[0]).toMatchObject({ status: { kind: 'waiting' }, look: { kind: 'failed' } });
+    expect(state.photos[0] && awaitsLook(state.photos[0])).toBe(false);
+  });
+
+  it('ignores a look that comes back for a photo that was removed', () => {
+    let state = countReducer(emptyCount, { type: 'setPhotoAdded', photo: looking('h1'), limit: 7 });
+    state = countReducer(state, { type: 'lookStarted', photoId: 'h1' });
+    state = countReducer(state, { type: 'photoRemoved', photoId: 'h1' });
+    state = countReducer(state, { type: 'lookSucceeded', photoId: 'h1', phrase: 'jar', counts: [3], answer, stock: view('h1-2') });
+    expect(state.photos).toEqual([]);
   });
 
   it('leaves a row read by Claude without words for the outlines', () => {

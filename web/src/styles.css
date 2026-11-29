@@ -689,6 +689,9 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 /* The count of the stock photo: large enough to read at arm's length over a shelf. */
 .camera-count { margin: 0; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 0.95rem; max-width: 100%; }
 .camera-count strong { font-size: clamp(1.9rem, 9vw, 2.6rem); line-height: 1.1; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+/* After a hover count the number is a button: it opens the outlines of what was counted. */
+.camera-count-open { font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; max-width: 100%; padding: 0.3rem 1.1rem 0.45rem; cursor: pointer; background: rgb(255 255 255 / 0.1); border: 1px solid rgb(247 224 138 / 0.55); border-radius: var(--round-m); }
+.camera-count-open:focus-visible { outline: 3px solid var(--gold-bright); outline-offset: 2px; }
 .camera-count small { font-size: 0.85rem; color: #e9e2cd; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .camera-next { grid-column: 3; justify-self: start; font: inherit; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; padding: 0 0.9rem; color: var(--black); background: var(--gold-shine); border: 0; border-radius: 10rem; cursor: pointer; }
 .camera-next:disabled { opacity: 0.4; cursor: not-allowed; }

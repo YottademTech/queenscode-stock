@@ -241,17 +241,20 @@ One product at a time:
 
 1. **Hover.** Tap the red button and move the phone slowly over the product's stock, so every piece
    is seen at some moment. Tap again to stop (it stops by itself after 15 seconds). No video file is
-   kept: the camera keeps up to 8 still views from it.
-2. **Close-ups.** Take 3 to 6 photos of one item: the front, the back, the barcode, then the
+   kept: the camera keeps up to 5 still views from it.
+2. **Check the outlines.** A few seconds after the video, **What the video counted** opens over the
+   camera: the view the most was found in, with a box on every piece counted. Tap off anything that
+   should not count, tap anything missed, and press **Use**. Closing it instead keeps the Mac's own
+   number. The count stays on the camera screen, and tapping it opens the outlines again.
+3. **Close-ups.** Take 3 to 6 photos of one item: the front, the back, the barcode, then the
    ingredients, the dates and batch number, and any other side with writing. **Finish** is allowed
    after the third, and the set sends itself after the sixth.
 
-On the Mac, a free model (Qwen, run by llama.cpp) reads the close-ups for the product's details and
-says in a few words what one piece looks like ("white pump bottle"). SAM 3 then counts the pieces
-matching those words in every view. The count is the most found in any one view: seen from several
-sides, the view that shows the most hides the least. Views that agree make the row High confidence;
-views far apart make it Low. The row's **Count with outlines** opens the counted view with its
-outlines already drawn, to check and correct.
+On the Mac, a free model (Qwen, run by llama.cpp) says in a few words what one piece looks like
+("white pump bottle"), and SAM 3 counts the pieces matching those words in every view. The count is
+the most found in any one view: seen from several sides, the view that shows the most hides the
+least. A count checked on the phone is High confidence; otherwise views that agree make it High and
+views far apart make it Low. The same model then reads the close-ups for the product's details.
 
 - All of the product's stock must be in view at some moment. Stock that never fits in one view (a
   long shelf) is undercounted: do it in sections.

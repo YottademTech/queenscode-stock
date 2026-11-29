@@ -90,6 +90,18 @@ export const shelfAnswerSchema = z.object({
 });
 export type ShelfAnswer = z.infer<typeof shelfAnswerSchema>;
 
+/**
+ * The first half of a hover count, back the moment the video ends: the words the Mac counted by, how
+ * many it found in each view, which view held the most, and the outlines in that view.
+ */
+export const hoverLookSchema = z.object({
+  phrase: z.string(),
+  counts: z.array(z.number().int().min(0)).min(1),
+  view: z.number().int().min(0),
+  answer: shelfAnswerSchema,
+});
+export type HoverLook = z.infer<typeof hoverLookSchema>;
+
 export const countAnalysisSchema = z.object({
   photoNote: z.string(),
   items: z.array(
