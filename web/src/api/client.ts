@@ -37,8 +37,9 @@ const replySchema = z.union([
 const QUICK_TIMEOUT_MS = 45_000;
 // Reading a photo can take Claude well over half a minute, plus the upload on a slow connection.
 const PHOTO_TIMEOUT_MS = 150_000;
-// A hover count is read and counted on the shop's Mac: up to six close-ups, then every view of the video.
-const HOVER_TIMEOUT_MS = 270_000;
+// Read on the shop's Mac: a hover count (up to six close-ups, then every view of the video), and a
+// product photo where the shop has a Mac set up. The server waits up to four minutes for the Mac.
+const MAC_TIMEOUT_MS = 270_000;
 // A Mac short of memory can take a minute over one count, and the server tries twice if the tunnel drops it.
 const SHELF_TIMEOUT_MS = 130_000;
 
@@ -109,10 +110,10 @@ export const api = {
    * `counted` is the count from the look, when there was one: the Mac then only reads the close-ups.
    */
   analyzeHover: (location: string, images: readonly EncodedImage[], countViews: number, counted?: { phrase: string; counts: number[]; checked: number | null }) =>
-    call('analyzeHover', { location, images, countViews, ...(counted ? { counted } : {}) }, countAnalysisSchema, HOVER_TIMEOUT_MS),
+    call('analyzeHover', { location, images, countViews, ...(counted ? { counted } : {}) }, countAnalysisSchema, MAC_TIMEOUT_MS),
   /** The look at a hover count's video, asked for the moment it ends: the count in each view and the outlines of the fullest. */
-  hoverLook: (images: readonly EncodedImage[]) => call('hoverLook', { images }, hoverLookSchema, HOVER_TIMEOUT_MS),
-  readProductLabel: (image: EncodedImage) => call('readProductLabel', { image }, labelReadingSchema, PHOTO_TIMEOUT_MS),
+  hoverLook: (images: readonly EncodedImage[]) => call('hoverLook', { images }, hoverLookSchema, MAC_TIMEOUT_MS),
+  readProductLabel: (image: EncodedImage) => call('readProductLabel', { image }, labelReadingSchema, MAC_TIMEOUT_MS),
   saveCounts: (input: SaveCountsInput) => call('saveCounts', input, saveResultSchema, QUICK_TIMEOUT_MS),
   saveAdjustment: (input: AdjustmentInput) => call('adjust', input, saveResultSchema, QUICK_TIMEOUT_MS),
   saveProduct: (input: SaveProductInput) => call('saveProduct', input, saveResultSchema, PHOTO_TIMEOUT_MS),

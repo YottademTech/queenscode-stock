@@ -25,6 +25,12 @@ Each row also has a **QR code** column for what a QR code on the pack holds. Cla
 for it, because a photo cannot be relied on to decode one: staff type, paste or scan it in. Like
 the barcode, it is optional.
 
+Where the shop's Mac counter is set up (see Hover count), a product page's **Read all details from
+this photo** is read on the Mac instead, by the same free model that reads a hover count's close-ups,
+at no cost. It fills in the same fields, and Admin → Overview counts it as an image read by Pro
+Vision. While the Mac is off the app says so; it does not send the photo to Claude instead. Without
+a Mac set up, Claude reads it as before.
+
 ## Product photos
 
 A product can hold up to 10 photos, so each person can check what matters to them: the front, the
