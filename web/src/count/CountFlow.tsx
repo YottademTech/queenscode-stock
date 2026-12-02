@@ -416,7 +416,7 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
           <li>Open bags and sacks are not full ones. Count what is left inside as loose pieces.</li>
           <li>Keep variants apart. Rich Glow black and Rich Glow yellow are different products.</li>
           {setLimit > 1 && <li>In a set: take the stock first, then close-ups of one item, label filling the frame, and the barcode close enough to read its digits. Only the first photo is counted.</li>}
-          {offersDetails && <li>Details only: one product at a time, when you would rather count it yourself. Take up to 6 close-ups of one item: front, back, barcode, and anything else printed on it. The shop's Mac reads the details, and the row comes back with an empty count for you to type in.</li>}
+          {offersDetails && <li>Details only: one product at a time, when you would rather count it yourself. Take up to 6 close-ups of one item: front, back, barcode, and anything else printed on it, then tap Finish to send them as that one product. The shop's Mac reads the details, and the row comes back with an empty count for you to type in.</li>}
           {offersHover && <li>Hover count: one product at a time. Hover the phone slowly over its stock so every piece is seen at some moment, then take 3 to 6 close-ups of one item: front, back, barcode, and anything else printed on it. The shop's Mac counts it and reads the details, so the Mac must be on.</li>}
           {viewLimit > 1 && <li>Counting from a video (Video set, in the camera): one product at a time. Move slowly, a few seconds, from the front, from above and from the sides, so every piece shows in at least one view. Pause a moment at each angle: a still view is a sharp one.</li>}
         </ul>

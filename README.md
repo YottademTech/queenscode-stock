@@ -318,7 +318,8 @@ views far apart make it Low. The same model then reads the close-ups for the pro
 
 The second card under Hover count, for stock the staff would rather count themselves. There is no
 video: take 1 to 6 close-ups of one item, the front first, then the back, the barcode and any other
-side with writing, and tap **Finish** (the set sends itself after the sixth). The same free model on
+side with writing, and tap **Finish**. Nothing is sent until Finish is tapped: after the sixth the
+shutter stops, so a stray tap cannot start a second product. The same free model on
 the Mac reads them for the product and its details, as it does a hover count's close-ups, and counts
 nothing. The row comes back with an empty count box marked **Enter the count**, and it cannot be
 saved until a number is typed. Like Hover count it uses no Claude, and it is shown only where the

@@ -244,8 +244,6 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
     // `set.taken` is still the count from before this photo, and the video is one of them, so it
     // is also the number of close-ups now taken.
     if (set && usesVideo && set.taken >= detailsWanted) finishSet();
-    // Details only: the sixth close-up sends the item, ready for the next product's.
-    if (set && detailsOnly && set.taken + 1 >= set.limit) finishSet();
   };
 
   // Auto only ever takes the stock photo, the first of a set. Detail photos are close-ups the
@@ -368,7 +366,9 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
   const inVideoSet = usesVideo && (isRecording || takingDetails);
   // Details only: the close-up to take next, of up to as many as the set holds.
   const closeUp = detailsOnly && set ? HOVER_DETAIL_SHOTS[Math.min(set.taken, HOVER_DETAIL_SHOTS.length - 1)] : '';
-  const videoStep = detailsOnly && set ? `Details only · Photo ${set.taken + 1} of up to ${set.limit}: ${closeUp}`
+  // Details only never sends itself, so the next shot cannot start a second product unnoticed: Finish sends it.
+  const videoStep = detailsOnly && set ? (setIsFull ? `Details only · All ${set.limit} close-ups taken`
+    : `Details only · Photo ${set.taken + 1} of up to ${set.limit}: ${closeUp}`)
     : !usesVideo ? null
     : takingDetails ? `Step 2 of 2 · Photo ${detailsTaken + 1} of ${hover ? `${HOVER_LEAST_DETAILS} to ${detailsWanted}` : detailsWanted}: ${nextDetail}`
       : hover ? 'Step 1 of 2 · Hover over the stock' : 'Step 1 of 2 · Video of the stock';
@@ -392,6 +392,7 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
       ? videoSetSent
         ? `Sent for reading: enter its count when the row comes back. Next product: take ${closeUp} of one item.`
         : `Take ${closeUp} of one item, up close and sharp. Then the back, the barcode and anything else printed on it.`
+      : setIsFull ? `All ${set.limit} close-ups of this product are taken. Tap Finish to send them, then type the count.`
       : `Next: ${closeUp}, where the item has it. Tap Finish once the details are covered (up to ${set.limit} photos). You type the count afterwards.`
     : !set
     ? shots > 0 ? `${shots} taken. ${progress}`
@@ -413,7 +414,7 @@ export function CameraSheet({ location, progress, sets, onShot, onVideo, onClose
     ? [{ mode: 'single', label: 'One by one' }, { mode: 'set', label: 'Photo set' }, { mode: 'video', label: 'Video set' }]
     : [{ mode: 'single', label: 'One by one' }, { mode: 'set', label: 'Stock, front, back' }];
   const shutterLabel = !set ? 'Take photo'
-    : detailsOnly ? `Take close-up ${set.taken + 1} of up to ${set.limit}: ${closeUp}`
+    : detailsOnly ? (setIsFull ? `All ${set.limit} close-ups taken: tap Finish` : `Take close-up ${set.taken + 1} of up to ${set.limit}: ${closeUp}`)
     : takingDetails ? `Take photo ${detailsTaken + 1} of ${detailsWanted}: ${nextDetail}`
     : set.taken > 0 ? 'Take a detail photo'
       : !usesVideo ? 'Take the count photo'
