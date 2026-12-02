@@ -58,8 +58,11 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
   const [videoCount, setVideoCount] = useState(() => rememberedChoice(VIDEO_COUNT_KEY, false));
   const [cameraOpen, setCameraOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
-  // True while the camera is open for a hover count, from its own card: a video over the stock, then close-ups.
-  const [hovering, setHovering] = useState(false);
+  // Set while the camera is open from one of the Mac's own cards: a hover count (a video over the stock,
+  // then close-ups), or details only (close-ups, and the count typed in afterwards).
+  const [macWay, setMacWay] = useState<'hover' | 'details' | null>(null);
+  const hovering = macWay === 'hover';
+  const detailsOnly = macWay === 'details';
   const [notice, setNotice] = useState<Notice | null>(null);
   // The row being filled in by hand, in the panel on the right. It joins the list only when added.
   const [handDraft, setHandDraft] = useState<CountRow | null>(null);
@@ -112,7 +115,9 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
     // A hover count is read and counted on the shop's Mac. Everything else goes to Claude. With its
     // video already counted, one picture of the stock is enough: the one the count was made in.
     const look = next.look?.kind === 'done' ? next.look : null;
-    const reading = next.countedBy !== 'outlines' ? api.analyzeCount(next.location, [...views, ...details], views.length)
+    // Details only: the close-ups are read on the Mac, and nothing is counted.
+    const reading = next.countedBy === 'hand' ? api.analyzeDetails(next.location, [next.image, ...details])
+      : next.countedBy !== 'outlines' ? api.analyzeCount(next.location, [...views, ...details], views.length)
       : look ? api.analyzeHover(next.location, [next.image, ...details], 1, { phrase: look.phrase, counts: [...look.counts], checked: look.checked })
         : api.analyzeHover(next.location, [...views, ...details], views.length);
     void reading.then((result) => {
@@ -207,9 +212,11 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
   const usingSets = photoSets && setLimit > 1;
   // Counting from a video needs a backend that takes several views, and the in-app camera.
   const viewLimit = canUseCamera && setLimit > 1 ? bootstrap.countViewLimit : 1;
-  const captureMode: CaptureMode = hovering ? 'hover' : !usingSets ? 'single' : videoCount && viewLimit > 1 ? 'video' : 'set';
+  const captureMode: CaptureMode = macWay ?? (!usingSets ? 'single' : videoCount && viewLimit > 1 ? 'video' : 'set');
   // A hover count needs the in-app camera, a server that takes one, and the shop's Mac set up to count.
   const offersHover = canUseCamera && bootstrap.countViewLimit > 1 && offersShelfCount(bootstrap) && bootstrap.actions.includes('analyzeHover');
+  // Details only is offered beside it, by a server that has it.
+  const offersDetails = offersHover && bootstrap.actions.includes('analyzeDetails');
   const openSet = state.photos.find((photo) => photo.status.kind === 'collecting') ?? null;
   const openSetSize = openSet ? photoCount(openSet) : 0;
   const openSetHolds = !openSet ? ''
@@ -245,6 +252,11 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
       // Always a set, with room for more close-ups, and no first look: the count comes with the details.
       // The look is asked for the video only: a close-up joins the open set as a picture, and brings nothing else.
       dispatch({ type: 'setPhotoAdded', photo: { ...photo, countedBy: 'outlines', look: { kind: 'wanted' } }, limit: 1 + HOVER_MOST_DETAILS });
+      return;
+    }
+    if (detailsOnly) {
+      // Close-ups only, as many as a hover count takes after its video, and nothing to count.
+      dispatch({ type: 'setPhotoAdded', photo: { ...photo, countedBy: 'hand' }, limit: HOVER_MOST_DETAILS });
       return;
     }
     dispatch(usingSets ? { type: 'setPhotoAdded', photo, limit: setLimit, firstLook: fromCamera } : { type: 'photoAdded', photo });
@@ -334,14 +346,14 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
   const handleCameraClose = () => {
     closeOpenSet();
     setCameraOpen(false);
-    setHovering(false);
+    setMacWay(null);
   };
 
-  const openHover = () => {
-    // A set left open by Upload is sent first: the video must start a set of its own.
+  const openMacWay = (way: 'hover' | 'details') => {
+    // A set left open by Upload is sent first: these start a set of their own.
     closeOpenSet();
     unlockSounds();
-    setHovering(true);
+    setMacWay(way);
     setCameraOpen(true);
   };
 
@@ -404,12 +416,13 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
           <li>Open bags and sacks are not full ones. Count what is left inside as loose pieces.</li>
           <li>Keep variants apart. Rich Glow black and Rich Glow yellow are different products.</li>
           {setLimit > 1 && <li>In a set: take the stock first, then close-ups of one item, label filling the frame, and the barcode close enough to read its digits. Only the first photo is counted.</li>}
+          {offersDetails && <li>Details only: one product at a time, when you would rather count it yourself. Take up to 6 close-ups of one item: front, back, barcode, and anything else printed on it. The shop's Mac reads the details, and the row comes back with an empty count for you to type in.</li>}
           {offersHover && <li>Hover count: one product at a time. Hover the phone slowly over its stock so every piece is seen at some moment, then take 3 to 6 close-ups of one item: front, back, barcode, and anything else printed on it. The shop's Mac counts it and reads the details, so the Mac must be on.</li>}
           {viewLimit > 1 && <li>Counting from a video (Video set, in the camera): one product at a time. Move slowly, a few seconds, from the front, from above and from the sides, so every piece shows in at least one view. Pause a moment at each angle: a still view is a sharp one.</li>}
         </ul>
       </details>
 
-      <PhotoButtons multiple onFiles={handleFiles} onOpenCamera={canUseCamera ? () => { unlockSounds(); setCameraOpen(true); } : undefined} onOpenHover={offersHover ? openHover : undefined} />
+      <PhotoButtons multiple onFiles={handleFiles} onOpenCamera={canUseCamera ? () => { unlockSounds(); setCameraOpen(true); } : undefined} onOpenHover={offersHover ? () => openMacWay('hover') : undefined} onOpenDetails={offersDetails ? () => openMacWay('details') : undefined} />
       <NoticeBox notice={notice} />
 
       <p className="progress" role="status" aria-live="polite">{status(false)}</p>
@@ -639,10 +652,10 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
         <CameraSheet
           location={location}
           progress={progress}
-          sets={setLimit > 1 || hovering ? {
+          sets={setLimit > 1 || macWay ? {
             mode: captureMode, onModeChange: handleModeChange, viewLimit: hovering ? Math.min(viewLimit, HOVER_VIEWS) : viewLimit, requestLimit: bootstrap.requestLimit,
-            taken: openSetSize, limit: hovering ? 1 + HOVER_MOST_DETAILS : setLimit, onNext: closeOpenSet,
-            count: hovering ? hoverCount : cameraCount,
+            taken: openSetSize, limit: hovering ? 1 + HOVER_MOST_DETAILS : detailsOnly ? HOVER_MOST_DETAILS : setLimit, onNext: closeOpenSet,
+            count: hovering ? hoverCount : detailsOnly ? null : cameraCount,
             onShowCount: hovering && openSet?.look?.kind === 'done' ? () => setReviewId(openSet.id) : undefined,
             onRetake: () => { if (openSet) dispatch({ type: 'photoRemoved', photoId: openSet.id }); },
           } : undefined}

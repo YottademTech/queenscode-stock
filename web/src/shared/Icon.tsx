@@ -9,6 +9,7 @@ const SHAPES = {
   star: <path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6z" />,
   // A video camera, for counting from a video.
   video: <><rect x="3" y="6.5" width="12.5" height="11" rx="2" /><path d="M15.5 10.5 21 7.5v9l-5.5-3" /></>,
+  tag: <><path d="M3.5 12.3V4.5h7.8l9.2 9.2-7.8 7.8-9.2-9.2z" /><circle cx="8" cy="9" r="1.5" /></>,
   image: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M20.5 15.5 16 11l-8.5 8.5" /></>,
   pencil: <><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></>,
   box: <><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z" /><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" /></>,

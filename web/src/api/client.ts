@@ -111,6 +111,9 @@ export const api = {
    */
   analyzeHover: (location: string, images: readonly EncodedImage[], countViews: number, counted?: { phrase: string; counts: number[]; checked: number | null }) =>
     call('analyzeHover', { location, images, countViews, ...(counted ? { counted } : {}) }, countAnalysisSchema, MAC_TIMEOUT_MS),
+  /** Details only: close-ups of one item, read on the shop's Mac. Nothing is counted: a person enters the count. */
+  analyzeDetails: (location: string, images: readonly EncodedImage[]) =>
+    call('analyzeDetails', { location, images }, countAnalysisSchema, MAC_TIMEOUT_MS),
   /** The look at a hover count's video, asked for the moment it ends: the count in each view and the outlines of the fullest. */
   hoverLook: (images: readonly EncodedImage[]) => call('hoverLook', { images }, hoverLookSchema, MAC_TIMEOUT_MS),
   readProductLabel: (image: EncodedImage) => call('readProductLabel', { image }, labelReadingSchema, MAC_TIMEOUT_MS),

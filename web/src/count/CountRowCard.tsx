@@ -6,7 +6,7 @@ import { ProductPicker, SelectField } from '../shared/fields';
 import { Icon } from '../shared/Icon';
 import { ANY_PACK, containerAt } from './containers';
 import { QuantityFields } from './QuantityFields';
-import { detailsToFill, findProduct, packSizeFor, totalPieces, type CountRow, type Quantities, type RowDetails, type RowErrors } from './countState';
+import { COUNT_TO_ENTER, detailsToFill, findProduct, packSizeFor, totalPieces, type CountRow, type Quantities, type RowDetails, type RowErrors } from './countState';
 
 type CountRowCardProps = {
   row: CountRow;
@@ -108,14 +108,17 @@ export function CountRowCard(props: CountRowCardProps) {
         value={row}
         container={container}
         recordedPackSize={product?.packSize ?? null}
-        errors={props.fieldErrors ? { packSize: props.fieldErrors.packSize } : {}}
-        shelf={props.offerShelfCount ? { photoUrl: photoPreviewUrl, phrase: row.shelfPhrase } : undefined}
+        // A count still to be entered is said under its box, where it is typed, and not again in the list below.
+        errors={{ ...(props.fieldErrors ? { packSize: props.fieldErrors.packSize } : {}), ...(row.countToEnter ? { pieces: COUNT_TO_ENTER } : {}) }}
+        // A close-up of one item is nothing to count from: outlines then start from a photo of the stock.
+        shelf={props.offerShelfCount ? { photoUrl: row.countToEnter ? null : photoPreviewUrl, phrase: row.shelfPhrase } : undefined}
+        blank={row.countToEnter}
         onChange={props.onQuantitiesChange}
       />
 
       <div className="row-foot">
         <p className="total">
-          Total <strong>{totalPieces(row, product)}</strong> pieces
+          Total <strong>{row.countToEnter ? '–' : totalPieces(row, product)}</strong> pieces
           {row.fullCartons > 0 && packSizeFor(row, product) && (
             <small>
               {row.fullCartons} {row.fullCartons === 1 ? unit.one : unit.many} × {packSizeFor(row, product)} + {row.loosePieces} loose
@@ -136,9 +139,9 @@ export function CountRowCard(props: CountRowCardProps) {
       {alreadyCounted > 0 && (
         <p className="hint warn">{alreadyCounted} pieces are already saved here for this stocktake. Saving adds this row on top.</p>
       )}
-      {problems.length > 0 && !props.fieldErrors && (
+      {problems.some((problem) => problem !== COUNT_TO_ENTER) && !props.fieldErrors && (
         <ul className="problems">
-          {problems.map((problem) => (
+          {problems.filter((problem) => problem !== COUNT_TO_ENTER).map((problem) => (
             <li key={problem}>{problem}</li>
           ))}
         </ul>

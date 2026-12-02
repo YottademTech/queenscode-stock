@@ -400,3 +400,43 @@ describe('counting from a video taken around the stock', () => {
     expect(viewCount(photo('p1'))).toBe(1);
   });
 });
+
+describe('details only', () => {
+  const closeUps = (id: string): Photo => ({ ...photo(id, 'Shop shelf'), countedBy: 'hand' });
+  const read: CountAnalysis = {
+    photoNote: '',
+    // Whatever the reader says about numbers, a person counts this stock.
+    items: [{ ...emptyDetails(), productCode: 'RG-YEL', barcode: '6034000281958', fullCartons: 1, packSize: 6, loosePieces: 4, confidence: 'Medium', note: '' }],
+  };
+
+  it('collects up to six close-ups as one set, the first standing for the rest', () => {
+    let state = countReducer(emptyCount, { type: 'setPhotoAdded', photo: closeUps('d1'), limit: 6 });
+    for (const id of ['d2', 'd3', 'd4', 'd5', 'd6', 'd7']) state = countReducer(state, { type: 'setPhotoAdded', photo: closeUps(id), limit: 6 });
+    expect(state.photos).toHaveLength(1);
+    expect(photoCount(state.photos[0] as Photo)).toBe(6);
+    expect(state.photos[0]).toMatchObject({ countedBy: 'hand', status: { kind: 'collecting' } });
+    expect(state.photos[0]?.look).toBeUndefined();
+    expect(state.photos[0]?.firstLook).toBeUndefined();
+  });
+
+  it('gives a row with no count, which cannot be saved until a person enters one', () => {
+    const [row] = rowsFromAnalysis(closeUps('d1'), read, () => 'r1') as [CountRow];
+    expect(row).toMatchObject({ productCode: 'RG-YEL', fullCartons: 0, packSize: null, loosePieces: 0, countToEnter: true });
+    expect(row.newProduct.barcode).toBe('6034000281958');
+    expect(rowProblems(row, [product()], sack)).toEqual(['Enter the count: how many there are here.']);
+
+    let state: CountState = { ...emptyCount, rows: [row] };
+    state = countReducer(state, { type: 'rowDetailsChanged', rowId: 'r1', change: { note: 'top shelf' } });
+    expect(state.rows[0]?.countToEnter).toBe(true);
+    // Zero is a count too, once a person has entered it.
+    state = countReducer(state, { type: 'rowQuantitiesChanged', rowId: 'r1', change: { loosePieces: 0 } });
+    expect(state.rows[0]).toMatchObject({ countToEnter: false, confidence: 'High' });
+    expect(rowProblems(state.rows[0] as CountRow, [product()], sack)).toEqual([]);
+  });
+
+  it('leaves rows read any other way as they were', () => {
+    const [row] = rowsOf('p1', ['r1']) as [CountRow];
+    expect(row.countToEnter).toBeUndefined();
+    expect(row.loosePieces).toBe(3);
+  });
+});

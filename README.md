@@ -285,7 +285,7 @@ Modal charges for its GPU by the second while SAM 3 is running (it stops after t
 
 ## Hover count
 
-The one card on the Photo screen, marked with a star as the favourite. Take photos and Upload wait
+The first card on the Photo screen, marked with a star as the favourite, above **Details only**. Take photos and Upload wait
 under it in a dropdown, **Other ways**, which folds away again once one is chosen. (Where no shelf
 counter is set up there is no hover count, and those two are shown as cards as before.) It uses no Claude and costs nothing per count: the shop's own
 Mac does all of it, so the Mac must be on with the counter running (`uv run shelf-counter --online`).
@@ -313,6 +313,16 @@ views far apart make it Low. The same model then reads the close-ups for the pro
 - Closed bags, sacks and cartons are not counted by outlines. The reader's own numbers are kept for
   those, marked for a check.
 - If nothing matches the reader's words, its own count from one view is kept, marked Low.
+
+## Details only
+
+The second card under Hover count, for stock the staff would rather count themselves. There is no
+video: take 1 to 6 close-ups of one item, the front first, then the back, the barcode and any other
+side with writing, and tap **Finish** (the set sends itself after the sixth). The same free model on
+the Mac reads them for the product and its details, as it does a hover count's close-ups, and counts
+nothing. The row comes back with an empty count box marked **Enter the count**, and it cannot be
+saved until a number is typed. Like Hover count it uses no Claude, and it is shown only where the
+Mac counter is set up.
 
 ## Counting with outlines (the shelf counter)
 

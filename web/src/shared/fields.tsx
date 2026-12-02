@@ -242,10 +242,12 @@ type PhotoButtonsProps = {
    * shop's Mac. The camera and the gallery then wait under it in a dropdown, "Other ways".
    */
   onOpenHover?: () => void;
+  /** Given with the hover count: details only, close-ups read on the shop's Mac, and the count entered by hand. Shown under it. */
+  onOpenDetails?: (() => void) | undefined;
 };
 
 /** Two square cards: one for the camera, one for the gallery. Without `onOpenCamera` both are plain file inputs. */
-export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera, onOpenHover }: PhotoButtonsProps) {
+export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera, onOpenHover, onOpenDetails }: PhotoButtonsProps) {
   const more = useRef<HTMLDetailsElement>(null);
   // Once a way is chosen from the dropdown, it folds away again. So it does at a tap anywhere else,
   // as a dropdown does: its list lies over the page, and would otherwise stay in the way.
@@ -323,6 +325,17 @@ export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera
           <small>A video over the stock, then 3 to 6 close-ups</small>
         </span>
       </button>
+      {onOpenDetails && (
+        <button type="button" className="photo-card wide" disabled={disabled} onClick={onOpenDetails}>
+          <span className="photo-card-icon">
+            <Icon name="tag" size={26} />
+          </span>
+          <span className="photo-card-text">
+            <strong>Details only</strong>
+            <small>Up to 6 close-ups, then type the count</small>
+          </span>
+        </button>
+      )}
       {/* A gold line between the favourite and the other ways. */}
       <hr className="gold-divider" />
       {/* The camera and the gallery are kept out of the way, in a dropdown. */}

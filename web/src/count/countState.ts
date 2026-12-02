@@ -60,8 +60,12 @@ export type Photo = {
   failures: number;
   status: PhotoStatus;
   firstLook?: FirstLook;
-  /** Set for a hover count: the shop's Mac counts the views by outlines and reads the close-ups. Otherwise Claude does. */
-  countedBy?: 'outlines';
+  /**
+   * `outlines`: a hover count, whose views the shop's Mac counts by outlines and whose close-ups it reads.
+   * `hand`: details only, close-ups of one item that the Mac reads, counted by a person. Otherwise Claude reads and counts.
+   * In details only there is no stock photo: `image` is the first close-up, and `details` the others.
+   */
+  countedBy?: 'outlines' | 'hand';
   look?: OutlineLook;
 };
 
@@ -83,6 +87,8 @@ export type CountRow = {
   readingId: string | null;
   /** In a hover count, the words the Mac counted by, so the row's outlines can be opened as it saw them. */
   shelfPhrase?: string;
+  /** True for a row from details only until a person enters its count: until then it has none, and cannot be saved. */
+  countToEnter?: boolean;
   /** True while the row is on its way to the Sheet; it is then not shown for review. */
   saving: boolean;
 };
@@ -230,8 +236,9 @@ export function countReducer(state: CountState, action: CountAction): CountState
       return withRows(state, [action.rowId], (row) => ({ ...row, ...action.change }));
 
     case 'rowQuantitiesChanged':
-      // A person who changes a number has counted it themselves, so the row no longer needs a recheck.
-      return withRows(state, [action.rowId], (row) => ({ ...row, ...action.change, confidence: 'High' }));
+      // A person who changes a number has counted it themselves, so the row no longer needs a recheck,
+      // and a count that was waiting to be entered now has one.
+      return withRows(state, [action.rowId], (row) => ({ ...row, ...action.change, confidence: 'High', countToEnter: false }));
 
     case 'rowRemoved':
       return { ...state, rows: state.rows.filter((row) => row.id !== action.rowId) };
@@ -326,6 +333,8 @@ export function rowsFromAnalysis(photo: Photo, analysis: CountAnalysis, nextId: 
     note: item.note,
     readingId: analysis.readingId ?? null,
     ...(item.outlines ? { shelfPhrase: item.outlines.phrase } : {}),
+    // Details only: the Mac read the close-ups and counted nothing. A person enters the count.
+    ...(photo.countedBy === 'hand' ? { fullCartons: 0, packSize: null, loosePieces: 0, countToEnter: true } : {}),
     saving: false,
   }));
 }
@@ -343,7 +352,10 @@ export function totalPieces(quantities: Quantities, product: Product | null): nu
   return quantities.fullCartons * (packSizeFor(quantities, product) ?? 0) + quantities.loosePieces;
 }
 
-export type RowErrors = { product?: string; packSize?: string; details: DetailErrors };
+export type RowErrors = { product?: string; packSize?: string; pieces?: string; details: DetailErrors };
+
+/** What a row from details only says until its count is entered. */
+export const COUNT_TO_ENTER = 'Enter the count: how many there are here.';
 
 /** Everything that would make the server refuse this row, by the field it is about. */
 export function rowErrors(row: CountRow, products: readonly Product[], unit: Container): RowErrors {
@@ -351,6 +363,7 @@ export function rowErrors(row: CountRow, products: readonly Product[], unit: Con
   return {
     product: row.productCode !== null && !product ? 'This product is no longer in the Sheet. Choose it again.' : undefined,
     packSize: row.fullCartons > 0 && !packSizeFor(row, product) ? `Enter the pieces per ${unit.one}.` : undefined,
+    pieces: row.countToEnter ? COUNT_TO_ENTER : undefined,
     details: row.productCode === null ? detailErrors(row.newProduct) : {},
   };
 }
@@ -358,7 +371,7 @@ export function rowErrors(row: CountRow, products: readonly Product[], unit: Con
 /** The same checks as one list, in words the counter can act on. */
 export function rowProblems(row: CountRow, products: readonly Product[], unit: Container): string[] {
   const errors = rowErrors(row, products, unit);
-  return [...Object.values(errors.details), errors.product, errors.packSize].filter((error): error is string => !!error);
+  return [...Object.values(errors.details), errors.product, errors.packSize, errors.pieces].filter((error): error is string => !!error);
 }
 
 export function savedCount(row: CountRow, products: readonly Product[], waitingForSignal: boolean): SavedCount {

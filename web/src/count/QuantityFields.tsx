@@ -22,10 +22,13 @@ type QuantityFieldsProps = {
   shelf?: { photoUrl: string | null; phrase?: string | undefined; waitingOn?: string | undefined };
   /** Shown under the boxes at the right, on the line of the Count with outlines button: the form's total. */
   beside?: ReactNode;
+  /** True while nobody has entered a count (details only): the count boxes are then empty, not 0. */
+  blank?: boolean;
 };
 
 /** On a shelf this is one "Pieces" box. In the warehouse it asks for full bags or sacks as well. */
-export function QuantityFields({ value, container, recordedPackSize, onChange, errors = {}, shelf, beside }: QuantityFieldsProps) {
+export function QuantityFields({ value, container, recordedPackSize, onChange, errors = {}, shelf, beside, blank = false }: QuantityFieldsProps) {
+  const shown = (count: number) => (blank ? null : count);
   const id = useId();
   // Packs already on the row (Claude saw a closed carton on a shelf) are never hidden.
   const showsPacks = container !== null || value.fullCartons > 0 || value.packSize !== null;
@@ -37,7 +40,7 @@ export function QuantityFields({ value, container, recordedPackSize, onChange, e
   if (!showsPacks) {
     return (
       <>
-        <NumberField label="Pieces" value={value.loosePieces} error={errors.pieces} onChange={(pieces) => onChange({ loosePieces: pieces ?? 0 })} />
+        <NumberField label="Pieces" value={shown(value.loosePieces)} error={errors.pieces} onChange={(pieces) => onChange({ loosePieces: pieces ?? 0 })} />
         {outlines}
       </>
     );
@@ -45,7 +48,7 @@ export function QuantityFields({ value, container, recordedPackSize, onChange, e
   return (
     <>
     <div className="grid-3">
-      <NumberField label={`Full ${unit.many}`} value={value.fullCartons} onChange={(full) => onChange({ fullCartons: full ?? 0 })} />
+      <NumberField label={`Full ${unit.many}`} value={shown(value.fullCartons)} onChange={(full) => onChange({ fullCartons: full ?? 0 })} />
       <NumberField
         label={`Pieces per ${unit.one}`}
         value={value.packSize}
@@ -53,7 +56,7 @@ export function QuantityFields({ value, container, recordedPackSize, onChange, e
         error={errors.packSize}
         onChange={(pieces) => onChange({ packSize: pieces || null })}
       />
-      <NumberField label="Loose pieces" value={value.loosePieces} onChange={(pieces) => onChange({ loosePieces: pieces ?? 0 })} />
+      <NumberField label="Loose pieces" value={shown(value.loosePieces)} onChange={(pieces) => onChange({ loosePieces: pieces ?? 0 })} />
     </div>
     {/* Pieces can be full packs, loose ones or both, so this one goes under the three boxes. */}
     <FieldError id={`${id}-pieces`} error={errors.pieces} />
