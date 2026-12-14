@@ -238,11 +238,11 @@ type PhotoButtonsProps = {
   /** When given, "Take photos" opens the app's own camera, which stays open between shots. */
   onOpenCamera?: () => void;
   /**
-   * When given, the hover count is the one card shown: a video of the stock, then close-ups, counted on the
+   * When given, the hover count has a card of its own: a video of the stock, then close-ups, counted on the
    * shop's Mac. The camera and the gallery then wait under it in a dropdown, "Other ways".
    */
   onOpenHover?: () => void;
-  /** Given with the hover count: details only, close-ups read on the shop's Mac, and the count entered by hand. Shown under it. */
+  /** Given with the hover count: details only, close-ups read for the product's details, and the count entered by hand. The big card, above it. */
   onOpenDetails?: (() => void) | undefined;
 };
 
@@ -309,14 +309,30 @@ export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera
   );
 
   if (!onOpenHover) return <div className="photo-cards">{camera}{upload}</div>;
+  // The shop's favourite way to count: said in words too, for those who do not see the star.
+  const star = (
+    <span className="photo-card-star">
+      <Icon name="star" size={18} />
+      <span className="visually-hidden">Favourite.</span>
+    </span>
+  );
   return (
     <div className="photo-cards">
+      {/* Details only is the way in use for now, so it is the big card, first, where it is offered. */}
+      {onOpenDetails && (
+        <button type="button" className="photo-card wide big primary" disabled={disabled} onClick={onOpenDetails}>
+          {star}
+          <span className="photo-card-icon">
+            <Icon name="tag" size={34} />
+          </span>
+          <span className="photo-card-text">
+            <strong>Details only</strong>
+            <small>Up to 6 close-ups, then type the count</small>
+          </span>
+        </button>
+      )}
       <button type="button" className="photo-card wide" disabled={disabled} onClick={onOpenHover}>
-        {/* The shop's favourite way to count: said in words too, for those who do not see the star. */}
-        <span className="photo-card-star">
-          <Icon name="star" size={18} />
-          <span className="visually-hidden">Favourite.</span>
-        </span>
+        {!onOpenDetails && star}
         <span className="photo-card-icon">
           <Icon name="video" size={26} />
         </span>
@@ -325,17 +341,6 @@ export function PhotoButtons({ multiple, disabled = false, onFiles, onOpenCamera
           <small>A video over the stock, then 3 to 6 close-ups</small>
         </span>
       </button>
-      {onOpenDetails && (
-        <button type="button" className="photo-card wide" disabled={disabled} onClick={onOpenDetails}>
-          <span className="photo-card-icon">
-            <Icon name="tag" size={26} />
-          </span>
-          <span className="photo-card-text">
-            <strong>Details only</strong>
-            <small>Up to 6 close-ups, then type the count</small>
-          </span>
-        </button>
-      )}
       {/* A gold line between the favourite and the other ways. */}
       <hr className="gold-divider" />
       {/* The camera and the gallery are kept out of the way, in a dropdown. */}

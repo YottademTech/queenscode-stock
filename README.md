@@ -295,7 +295,7 @@ Modal charges for its GPU by the second while SAM 3 is running (it stops after t
 
 ## Hover count
 
-The first card on the Photo screen, marked with a star as the favourite, above **Details only**. Take photos and Upload wait
+The second card on the Photo screen, under the big **Details only** card. Take photos and Upload wait
 under it in a dropdown, **Other ways**, which folds away again once one is chosen. (Where no shelf
 counter is set up there is no hover count, and those two are shown as cards as before.) It uses no Claude and costs nothing per count: the shop's own
 Mac does all of it, so the Mac must be on with the counter running (`uv run shelf-counter --online`).
@@ -326,7 +326,8 @@ views far apart make it Low. The same model then reads the close-ups for the pro
 
 ## Details only
 
-The second card under Hover count, for stock the staff would rather count themselves. There is no
+The big gold card at the top of the Photo screen, marked with a star: it is the way in use for now.
+It is for stock the staff count themselves. There is no
 video: take 1 to 6 close-ups of one item, the front first, then the back, the barcode and any other
 side with writing, and tap **Finish**. Nothing is sent until Finish is tapped: after the sixth the
 shutter stops, so a stray tap cannot start a second product. The same free model on

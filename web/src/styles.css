@@ -359,6 +359,11 @@ label.button:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; 
 .photo-card.wide { grid-column: 1 / -1; aspect-ratio: auto; flex-direction: row; justify-content: flex-start; gap: 0.9rem; padding: 0.85rem 1.1rem; text-align: left; }
 .photo-card.wide .photo-card-icon { flex: none; width: 3rem; height: 3rem; margin: 0; }
 .photo-card.wide small { display: block; }
+/* The way in use for now: taller, with a larger icon and words. */
+.photo-card.wide.big { gap: 1.1rem; min-height: 8.5rem; padding: 1.4rem 1.25rem; }
+.photo-card.wide.big .photo-card-icon { width: 4.5rem; height: 4.5rem; }
+.photo-card.wide.big strong { font-size: 1.45rem; line-height: 1.15; }
+.photo-card.wide.big small { font-size: 0.95rem; }
 /* A star marks it as the favourite: a gold medal sitting on the card's top right corner, half on
    the card and half off it, ringed in the page's colour so it reads as pinned on. */
 .photo-card.wide { position: relative; }
@@ -367,6 +372,8 @@ label.button:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; 
   color: var(--black); background: var(--gold-shine); box-shadow: 0 0 0 3px var(--page), 0 6px 12px -4px rgb(54 40 8 / 0.55);
 }
 .photo-card-star svg { fill: currentColor; }
+/* On the gold card the medal is black, so it still shows. */
+.photo-card.primary .photo-card-star { color: var(--gold-bright); background: var(--black); }
 .photo-card-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
 /* A gold line across the full width, fading out at both ends: between the hover count and the other
    ways, and before the rows to check. */
