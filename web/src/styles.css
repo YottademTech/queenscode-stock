@@ -582,7 +582,13 @@ details[open] > summary::after { transform: translateY(0.25rem) rotate(-135deg);
 .choice:has(input:checked) { background: var(--info-bg); box-shadow: inset 0 0 0 1.5px var(--gold-deep); }
 .choice input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--gold-deep); }
 .choice strong { font-size: 0.92rem; line-height: 1.2; }
+.choice small { font-size: 0.78rem; line-height: 1.25; color: var(--muted); }
 .choice-help { margin: 0.55rem 0 0; }
+.reader-switch { margin-top: 1.2rem; }
+.reader-switch legend { display: flex; align-items: center; gap: 0.4rem; }
+.reader-switch .hint { margin: 0.6rem 0 0; }
+.check-line { display: flex; align-items: flex-start; gap: 0.6rem; margin-top: 0.7rem; min-height: 2.75rem; cursor: pointer; }
+.check-line input { width: 1.25rem; height: 1.25rem; margin: 0.1rem 0 0; flex: none; accent-color: var(--gold-deep); }
 .choice-row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Availability on the product form: available or not, and when not, why. */
 .availability .choices { margin: 0.8rem 0 0; }

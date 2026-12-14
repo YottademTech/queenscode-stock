@@ -25,11 +25,12 @@ Each row also has a **QR code** column for what a QR code on the pack holds. Cla
 for it, because a photo cannot be relied on to decode one: staff type, paste or scan it in. Like
 the barcode, it is optional.
 
-Where the shop's Mac counter is set up (see Hover count), a product page's **Read all details from
-this photo** is read on the Mac instead, by the same free model that reads a hover count's close-ups,
-at no cost. It fills in the same fields, and Admin → Overview counts it as an image read by Pro
-Vision. While the Mac is off the app says so; it does not send the photo to Claude instead. Without
-a Mac set up, Claude reads it as before.
+Product photos, photo counts and Details only are read by Claude until the admin switches them to
+the shop's Mac (Admin → Overview → **Who reads photos**, or the desktop app). On the Mac they are
+read by the same free model that reads a hover count's close-ups, at no cost, and Admin → Overview
+counts each as an image read by Pro Vision. While the Mac is off the app says so, and sends the photo
+to Claude instead only where the admin ticked that. Switch back to Claude for the times the Mac is
+not serving its model.
 
 ## Product photos
 
@@ -243,7 +244,10 @@ needs the stock server (the Apps Script alone does not offer it) and has four pa
   many images the shop's own computer vision has read today (hover counts and counts with outlines,
   on the Mac, at no cost). On screen Claude is named **C-111** and the shop's computer vision
   **Pro Vision**.
-  Below them, **Notifications**: expired products, products expiring within 30 days, stock at or
+  Below them, **Who reads photos**: one switch for every phone, between the shop's Mac (free) and
+  C-111, with a tick for letting C-111 read when the Mac does not answer. The hover count always
+  needs the Mac.
+  Then **Notifications**: expired products, products expiring within 30 days, stock at or
   below the reorder level, counts that need a second check, a Google Sheet that has fallen behind or
   refused changes, the photo limit running out, and products not counted or without a price. Tap one
   to go to the products it is about. They are worked out from the data each time, so none goes stale.

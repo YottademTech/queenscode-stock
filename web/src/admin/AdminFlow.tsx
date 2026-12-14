@@ -45,6 +45,7 @@ export function AdminFlow({ bootstrap, counter, visible, onSaved }: AdminFlowPro
   const [view, setView] = useState<View>({ kind: 'tabs' });
   const [picked, setPicked] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [isSwitching, setIsSwitching] = useState(false);
   const panel = useRef<HTMLDialogElement>(null);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const canLoad = bootstrap.actions.includes('dashboard');
@@ -69,6 +70,19 @@ export function AdminFlow({ bootstrap, counter, visible, onSaved }: AdminFlowPro
   useEffect(() => {
     if (visible && canLoad) void refresh(false);
   }, [visible, canLoad, refresh]);
+
+  // The admin's switch between the shop's Mac and Claude. The server holds it, so it changes every
+  // phone at once; this phone reloads to show it.
+  const switchReader = async (reader: 'claude' | 'local', claudeFallback: boolean) => {
+    setIsSwitching(true);
+    setNotice(null);
+    const result = await api.setPhotoReader(reader, claudeFallback);
+    if (result.ok) await onSaved();
+    setIsSwitching(false);
+    setNotice(result.ok
+      ? { tone: 'success', text: reader === 'claude' ? 'Photos are now read by C-111 (Claude Haiku).' : `Photos are now read on the shop's Mac${claudeFallback ? ', and by C-111 when it does not answer' : ''}.` }
+      : { tone: 'error', text: `The reader was not switched. ${result.error.message}` });
+  };
 
   // The product panel is a native dialog: opened when a product is picked, emptied when it closes.
   useEffect(() => {
@@ -211,6 +225,9 @@ export function AdminFlow({ bootstrap, counter, visible, onSaved }: AdminFlowPro
             claude={dashboard.claude}
             side={dashboard.sideBySide}
             vision={dashboard.vision}
+            readerSwitch={bootstrap.photoReader && bootstrap.actions.includes('setPhotoReader')
+              ? { reader: bootstrap.photoReader, busy: isSwitching, onSwitch: (reader, fallback) => void switchReader(reader, fallback) }
+              : undefined}
             onOpen={openTarget}
           />
         )}

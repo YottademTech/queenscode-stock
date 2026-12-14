@@ -6,6 +6,7 @@ import {
   dashboardSchema,
   entriesOnSchema,
   labelReadingSchema,
+  photoReaderSchema,
   saveResultSchema,
   shelfAnswerSchema,
   stockSchema,
@@ -111,12 +112,15 @@ export const api = {
    */
   analyzeHover: (location: string, images: readonly EncodedImage[], countViews: number, counted?: { phrase: string; counts: number[]; checked: number | null }) =>
     call('analyzeHover', { location, images, countViews, ...(counted ? { counted } : {}) }, countAnalysisSchema, MAC_TIMEOUT_MS),
-  /** Details only: close-ups of one item, read on the shop's Mac. Nothing is counted: a person enters the count. */
+  /** Details only: close-ups of one item, read on the shop's Mac or by Claude, as the admin has switched it. Nothing is counted: a person enters the count. */
   analyzeDetails: (location: string, images: readonly EncodedImage[]) =>
     call('analyzeDetails', { location, images }, countAnalysisSchema, MAC_TIMEOUT_MS),
   /** The look at a hover count's video, asked for the moment it ends: the count in each view and the outlines of the fullest. */
   hoverLook: (images: readonly EncodedImage[]) => call('hoverLook', { images }, hoverLookSchema, MAC_TIMEOUT_MS),
   readProductLabel: (image: EncodedImage) => call('readProductLabel', { image }, labelReadingSchema, MAC_TIMEOUT_MS),
+  /** The admin's switch: who reads photos for every phone, and whether Claude steps in when the Mac does not answer. */
+  setPhotoReader: (reader: 'claude' | 'local', claudeFallback: boolean) =>
+    call('setPhotoReader', { reader, claudeFallback }, photoReaderSchema, QUICK_TIMEOUT_MS),
   saveCounts: (input: SaveCountsInput) => call('saveCounts', input, saveResultSchema, QUICK_TIMEOUT_MS),
   saveAdjustment: (input: AdjustmentInput) => call('adjust', input, saveResultSchema, QUICK_TIMEOUT_MS),
   saveProduct: (input: SaveProductInput) => call('saveProduct', input, saveResultSchema, PHOTO_TIMEOUT_MS),

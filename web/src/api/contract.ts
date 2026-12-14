@@ -54,6 +54,14 @@ export type Product = z.infer<typeof productSchema>;
 export const currencySchema = z.object({ code: z.string(), name: z.string(), shortName: z.string(), decimals: z.number().int().min(0).max(3) });
 export type Currency = z.infer<typeof currencySchema>;
 
+/**
+ * Who reads the shop's photos: `claude`, which reads until the admin switches, or `local` for the
+ * free model on the shop's Mac, which can fall back to Claude when the Mac does not answer. `auto`
+ * comes only from a server before Claude was the default: labels on the Mac, counts with Claude.
+ */
+export const photoReaderSchema = z.object({ reader: z.enum(['auto', 'claude', 'local']), claudeFallback: z.boolean() });
+export type PhotoReader = z.infer<typeof photoReaderSchema>;
+
 export const bootstrapSchema = z.object({
   countDate: z.string(),
   today: z.string(),
@@ -83,6 +91,8 @@ export const bootstrapSchema = z.object({
   marksUnavailable: z.boolean().default(false),
   // Whether the shop's Mac has set up a shelf counter (SAM 3). A backend from before it says nothing.
   shelfCounter: z.boolean().default(false),
+  // Who reads photos. A backend from before the admin's switch says nothing, and no switch is shown.
+  photoReader: photoReaderSchema.optional(),
 });
 export type Bootstrap = z.infer<typeof bootstrapSchema>;
 

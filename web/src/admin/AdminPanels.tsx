@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
-import type { Bootstrap, Dashboard, DashboardEntry, Product } from '../api/contract';
+import type { Bootstrap, Dashboard, DashboardEntry, PhotoReader, Product } from '../api/contract';
 import { formatDay } from '../lib/day';
 import { driveThumbnail } from '../lib/image';
 import { UNAVAILABLE_WORDS, UnavailableBadge } from '../products/availability';
@@ -41,12 +41,58 @@ function Thumb({ product }: { product: Product | undefined }) {
 
 /* ---------- Overview ---------- */
 
-export function OverviewPanel({ summary, notes, claude, side, vision, onOpen }: {
+/** The switch as the Overview shows it: the reader now, and what a tap does. Absent where the server has no switch. */
+export type ReaderSwitchProps = {
+  reader: PhotoReader;
+  /** True while a switch is on its way to the server. */
+  busy: boolean;
+  onSwitch: (reader: 'claude' | 'local', claudeFallback: boolean) => void;
+};
+
+/**
+ * Who reads photos, for every phone: C-111 (Claude Haiku), or the free model on the shop's Mac. It is
+ * for the times the Mac is not serving its model. A tap switches at once.
+ */
+function ReaderSwitch({ reader, busy, onSwitch }: ReaderSwitchProps) {
+  const now = reader.reader;
+  return (
+    <fieldset className="field-group reader-switch" aria-busy={busy}>
+      <legend><Icon name="sparkle" size={18} /> Who reads photos</legend>
+      <div className="choice-row two">
+        <label className="choice">
+          <input type="radio" name="photo-reader" checked={now === 'local'} disabled={busy} onChange={() => onSwitch('local', reader.claudeFallback)} />
+          <strong>The shop's Mac</strong>
+          <small>Free. The Mac must be on.</small>
+        </label>
+        <label className="choice">
+          <input type="radio" name="photo-reader" checked={now === 'claude'} disabled={busy} onChange={() => onSwitch('claude', false)} />
+          <strong>C-111</strong>
+          <small>Claude Haiku. Paid per photo.</small>
+        </label>
+      </div>
+      {now === 'local' && (
+        <label className="check-line">
+          <input type="checkbox" checked={reader.claudeFallback} disabled={busy} onChange={(event) => onSwitch('local', event.target.checked)} />
+          <span>If the Mac does not answer, let C-111 read the photo instead</span>
+        </label>
+      )}
+      <p className="hint" role="status">
+        {busy ? 'Switching…'
+          : now === 'auto' ? 'Not switched yet: product photos are read on the Mac when it is set up, and counts by C-111. Choose one for every phone.'
+            : now === 'claude' ? 'Every phone now reads photos with C-111. Switch back when the Mac is serving again. The hover count still needs the Mac.'
+              : 'Every phone now reads photos on the Mac. Switch to C-111 when the Mac is not serving.'}
+      </p>
+    </fieldset>
+  );
+}
+
+export function OverviewPanel({ summary, notes, claude, side, vision, readerSwitch, onOpen }: {
   summary: Overview;
   notes: readonly Alert[];
   claude: Dashboard['claude'];
   side: SideBySide | undefined;
   vision: Dashboard['vision'];
+  readerSwitch: ReaderSwitchProps | undefined;
   onOpen: (target: AlertTarget) => void;
 }) {
   const countedShare = summary.products === 0 ? 0 : summary.counted / summary.products;
@@ -98,6 +144,8 @@ export function OverviewPanel({ summary, notes, claude, side, vision, onOpen }: 
           </div>
         )}
       </dl>
+
+      {readerSwitch && <ReaderSwitch {...readerSwitch} />}
 
       <h3 className="section-title"><Icon name="bell" size={20} /> Notifications</h3>
       {notes.length === 0 && (

@@ -41,6 +41,12 @@ describe('photo sets', () => {
     expect(bootstrapSchema.parse(bootstrap).actions).toEqual([]);
   });
 
+  it('reads who reads photos, and shows no switch for a server that does not say', () => {
+    expect(bootstrapSchema.parse({ ...bootstrap, photoReader: { reader: 'local', claudeFallback: true } }).photoReader).toEqual({ reader: 'local', claudeFallback: true });
+    expect(bootstrapSchema.parse({ ...bootstrap, photoReader: { reader: 'auto', claudeFallback: false } }).photoReader?.reader).toBe('auto');
+    expect(bootstrapSchema.parse(bootstrap).photoReader).toBeUndefined();
+  });
+
   it('still accepts a save kept on the phone from before rows carried read details', () => {
     const older = { requestId: 'r-1', location: 'Shop shelf', counter: 'Ama', rows: [{ productCode: 'QBH-1', newProduct: null, fullCartons: 0, packSize: null, loosePieces: 3, confidence: 'High', note: '' }] };
     expect(saveCountsInputSchema.parse(older).rows[0]?.details).toBeNull();
