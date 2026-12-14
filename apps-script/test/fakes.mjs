@@ -46,11 +46,20 @@ class FakeRange {
     this.sheet.validations.push({ row: this.row, column: this.column, rule });
     return this;
   }
+  clearDataValidations() {
+    const inside = (cell) => cell.row >= this.row && cell.row < this.row + this.rowCount && cell.column >= this.column && cell.column < this.column + this.columnCount;
+    this.sheet.validations = this.sheet.validations.filter((validation) => !inside(validation));
+    return this;
+  }
+  merge() {
+    this.sheet.merged.push({ row: this.row, column: this.column, rowCount: this.rowCount, columnCount: this.columnCount });
+    return this;
+  }
 }
 
 export class FakeSheet {
   constructor(name, maxRows, maxColumns) {
-    Object.assign(this, { name, maxRows, maxColumns, cells: new Map(), formats: [], validations: [], hidden: false, parent: null });
+    Object.assign(this, { name, maxRows, maxColumns, cells: new Map(), formats: [], validations: [], merged: [], hidden: false, parent: null });
   }
   // Code.gs runs in its own realm, where a Date made by the tests would fail `instanceof Date`.
   static DateClass = Date;
@@ -83,6 +92,16 @@ export class FakeSheet {
   getMaxColumns() { return this.maxColumns; }
   insertRowsAfter(_after, count) { this.maxRows += count; }
   insertColumnsAfter(_after, count) { this.maxColumns += count; }
+  // As in Sheets: the column and everything to its right move along, and the new columns are empty.
+  insertColumnsBefore(column, count) {
+    const moved = new Map();
+    for (const [key, value] of this.cells) {
+      const [r, c] = key.split(':').map(Number);
+      moved.set(`${r}:${c >= column ? c + count : c}`, value);
+    }
+    this.cells = moved;
+    this.maxColumns += count;
+  }
   appendRow(cells) { this.fill(this.getLastRow() + 1, [cells]); }
   deleteRow(row) {
     const kept = new Map();
@@ -105,11 +124,14 @@ export const ADDED_HEADERS = [
 
 export const COUNT_DATE = new Date(Date.UTC(2026, 10, 23));
 
-/** A workbook shaped like stock_count_system.xlsx. `prepared` adds what setup() would add. */
+/**
+ * A workbook shaped like stock_count_system.xlsx, which has three places. `prepared` adds what
+ * setup() would add, the fourth place among it.
+ */
 export function makeWorkbook({ prepared = true } = {}) {
   const settings = new FakeSheet('Settings', 20, 3).fill(3, [
     ['Count date', COUNT_DATE], ['Location 1', 'Shop shelf'], ['Location 2', 'Warehouse bags'],
-    ['Location 3', 'Warehouse sacks'], ['Form responses tab name', 'Form_Adjustments'], [],
+    ['Location 3', 'Warehouse sacks'], ['Form responses tab name', 'Form_Adjustments'], prepared ? ['Location 4', 'Warehouse boxes'] : [],
     ['Adjustment type: correct', 'Correct the count'], ['Adjustment type: add', 'Add stock'],
     ['Adjustment type: remove', 'Remove stock'],
   ]);
@@ -132,11 +154,15 @@ export function makeWorkbook({ prepared = true } = {}) {
     ['Timestamp', 'Counter name', 'Count date', 'Location', 'Product', 'Adjustment type', 'Quantity (pieces)', 'Reason'],
     [new Date(), 'Example', COUNT_DATE, 'Shop shelf', 'Rich Glow Advanced Whitening Lotion (Black)', 'Correct the count', 12, 'EXAMPLE ROW, not a real count.'],
   ]);
-  const stock = new FakeSheet('Stock', 203, 22).fill(4, [
-    ['RG-BLK-500', 'Rich Glow Advanced Whitening Lotion (Black)', 11, 12, 0, 12, 0, '', 0, 0, 0, '', 0, 0, 12, 11, 1, '', 'Set reorder level', ''],
-    ['RG-YEL', 'Rich Glow Yellow Tone Lotion', 8, '', 0, 8, 0, '', 0, 0, 0, '', 0, 0, 8, 8, 0, 10, 'REORDER', 'CHECK'],
-  ]);
-
+  // A place's four columns: Claude's count, the correction, added or removed, and the final figure.
+  const boxes = (...cells) => (prepared ? cells : []);
+  const stock = new FakeSheet('Stock', 203, prepared ? 26 : 22)
+    .fill(3, [['Code', 'Product', ...Array.from({ length: prepared ? 4 : 3 }, () => ['Claude count', 'Form correction', 'Add / remove', 'Final']).flat(),
+      'TOTAL STOCK', 'Claude total', 'Difference', 'Reorder level', 'Status', 'Review']])
+    .fill(4, [
+      ['RG-BLK-500', 'Rich Glow Advanced Whitening Lotion (Black)', 11, 12, 0, 12, 0, '', 0, 0, 0, '', 0, 0, ...boxes(0, '', 0, 0), 12, 11, 1, '', 'Set reorder level', ''],
+      ['RG-YEL', 'Rich Glow Yellow Tone Lotion', 8, '', 0, 8, 0, '', 0, 0, 0, '', 0, 0, ...boxes(0, '', 0, 0), 8, 8, 0, 10, 'REORDER', 'CHECK'],
+    ]);
   const sheets = new Map([settings, products, counts, adjustments, stock].map((sheet) => [sheet.name, sheet]));
   if (prepared) {
     sheets.set('App_Requests', new FakeSheet('App_Requests', 1000, 3).fill(1, [['Request ID', 'Handled at', 'Action']]));

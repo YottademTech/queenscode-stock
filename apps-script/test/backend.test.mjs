@@ -82,7 +82,7 @@ test('bootstrap returns the stocktake, products and what is already counted', ()
   const { data } = loadBackend().post({ action: 'bootstrap' });
 
   assert.equal(data.countDate, '2026-11-23');
-  assert.deepEqual(data.locations, ['Shop shelf', 'Warehouse bags', 'Warehouse sacks']);
+  assert.deepEqual(data.locations, ['Shop shelf', 'Warehouse bags', 'Warehouse sacks', 'Warehouse boxes']);
   assert.deepEqual(data.adjustmentTypes, { correct: 'Correct the count', add: 'Add stock', remove: 'Remove stock' });
   assert.deepEqual(data.products.map((product) => [product.code, product.packSize]), [['RG-BLK-500', null], ['RG-YEL', 12]]);
   assert.deepEqual(data.counted, [{ code: 'RG-YEL', location: 'Shop shelf', pieces: 8 }]);
@@ -996,7 +996,7 @@ test('setup builds the whole workbook in a blank Google Sheet, ready to count in
 
   const { data } = backend.post({ action: 'bootstrap' });
   assert.equal(data.countDate, data.today, 'a new Sheet starts a stocktake dated today');
-  assert.deepEqual(data.locations, ['Shop shelf', 'Warehouse bags', 'Warehouse sacks']);
+  assert.deepEqual(data.locations, ['Shop shelf', 'Warehouse bags', 'Warehouse sacks', 'Warehouse boxes']);
   assert.deepEqual(data.adjustmentTypes, { correct: 'Correct the count', add: 'Add stock', remove: 'Remove stock' });
   assert.deepEqual([data.products, data.counted], [[], []]);
 
@@ -1012,16 +1012,72 @@ test('setup builds the whole workbook in a blank Google Sheet, ready to count in
   assert.deepEqual(workbook.get('Form_Adjustments').rowValues(2, 8).slice(3), ['Shop shelf', 'QBH Carrot Oil', 'Add stock', 4, '']);
 
   const stock = workbook.get('Stock');
-  assert.deepEqual([stock.read(1, 3), stock.read(2, 3), stock.read(2, 7), stock.read(2, 11)], ['=Settings!B3', '=Settings!B4', '=Settings!B5', '=Settings!B6']);
+  // Four places, each with four columns, and the fourth named in the row Settings had left empty.
+  assert.deepEqual([stock.read(1, 3), stock.read(2, 3), stock.read(2, 7), stock.read(2, 11), stock.read(2, 15)], ['=Settings!B3', '=Settings!B4', '=Settings!B5', '=Settings!B6', '=Settings!B8']);
+  assert.deepEqual(workbook.get('Settings').rowValues(8, 2), ['Location 4', 'Warehouse boxes']);
   assert.equal(stock.read(4, 1), '=IF(Products!A2="","",Products!A2)');
   assert.equal(stock.read(203, 1), '=IF(Products!A201="","",Products!A201)');
-  assert.equal(stock.read(203, 15), '=IF($A203="","",F203+J203+N203)');
+  assert.equal(stock.read(203, 18), '=IF($A203="","",IF(P203="",O203,P203)+Q203)');
+  assert.equal(stock.read(203, 19), '=IF($A203="","",F203+J203+N203+R203)');
+  assert.deepEqual(stock.rowValues(3, 24).slice(18), ['TOTAL STOCK', 'Claude total', 'Difference', 'Reorder level', 'Status', 'Review']);
   assert.equal(stock.read(204, 1), '', 'no formulas beyond the 200 product rows');
 
   // Running setup again builds nothing and wipes nothing.
   assert.match(backend.context.setup(), /All tabs were already there\./);
   assert.equal(workbook.get('Claude_Counts').read(2, 3), 'QBHCO-100');
   assert.equal(backend.recorded.folders.length, 1);
+});
+
+test('setup gives a workbook of three places its fourth, moving the totals along and keeping what is there', () => {
+  const workbook = makeWorkbook({ prepared: false });
+  const [stock, settings, counts] = ['Stock', 'Settings', 'Claude_Counts'].map((name) => workbook.get(name));
+  // As the workbook came: a note beside the totals, and a list of the three places on every count row.
+  stock.write(3, 22, 'CHECK = a Low count nobody has corrected.');
+  counts.getRange(2, 2, 500, 1).setDataValidation('one of Settings!B4:B6');
+  counts.getRange(2, 9, 500, 1).setDataValidation('one of Settings!B13:B15');
+  const backend = loadBackend({ workbook });
+
+  assert.match(backend.context.setup(), /Added the fourth place to Settings and the Stock tab\./);
+
+  assert.deepEqual(settings.rowValues(8, 2), ['Location 4', 'Warehouse boxes']);
+  assert.deepEqual(settings.rowValues(7, 2), ['Form responses tab name', 'Form_Adjustments'], 'the cells the formulas point at stay where they were');
+  assert.deepEqual(backend.post({ action: 'bootstrap' }).data.locations, ['Shop shelf', 'Warehouse bags', 'Warehouse sacks', 'Warehouse boxes']);
+
+  // Four columns went in before the totals, which moved from O to S with everything right of them.
+  assert.equal(stock.getMaxColumns(), 26);
+  assert.deepEqual(stock.rowValues(3, 26).slice(14), ['Claude count', 'Form correction', 'Add / remove', 'Final', 'TOTAL STOCK', 'Claude total', 'Difference', 'Reorder level', 'Status', 'Review', '', 'CHECK = a Low count nobody has corrected.']);
+  assert.equal(stock.read(2, 15), '=Settings!B8');
+  assert.deepEqual(stock.merged, [{ row: 2, column: 15, rowCount: 1, columnCount: 4 }]);
+  assert.match(stock.read(4, 15), /Claude_Counts!\$B\$2:\$B\$501,Settings!\$B\$8,/);
+  assert.equal(stock.read(4, 19), '=IF($A4="","",F4+J4+N4+R4)');
+  assert.equal(stock.read(4, 20), '=IF($A4="","",C4+G4+K4+O4)');
+  assert.equal(stock.read(4, 23), '=IF($A4="","",IF(V4="","Set reorder level",IF(S4<=V4,"REORDER","OK")))');
+  assert.match(stock.read(203, 24), /D203="",H203="",L203="",P203=""\),"CHECK",""\)\)$/);
+
+  // The list of three places is off the count rows; the list of confidence levels is not.
+  assert.deepEqual([...new Set(counts.validations.map((validation) => validation.column))], [9]);
+
+  // A count in boxes is taken, where a workbook of three places would refuse it.
+  assert.equal(backend.post(saveCounts([countRow({ fullCartons: 3, packSize: 24, loosePieces: 0 })], { location: 'Warehouse boxes' })).ok, true);
+
+  // Running it again changes nothing.
+  const before = JSON.stringify([...stock.cells]);
+  assert.doesNotMatch(backend.context.setup(), /fourth place/);
+  assert.equal(JSON.stringify([...stock.cells]), before);
+  assert.equal(stock.getMaxColumns(), 26);
+});
+
+test('setup leaves a Stock tab it does not recognise, or a Settings row already in use, untouched and says why', () => {
+  const odd = makeWorkbook({ prepared: false });
+  odd.get('Stock').write(3, 15, 'All stock');
+  assert.throws(() => loadBackend({ workbook: odd }).context.setup(), /The Stock tab is not laid out as this script expects.*column O \(three places\) or S \(four\)/);
+  assert.equal(odd.get('Stock').getMaxColumns(), 22);
+
+  const used = makeWorkbook({ prepared: false });
+  used.get('Settings').write(8, 1, 'Supplier phone');
+  assert.throws(() => loadBackend({ workbook: used }).context.setup(), /Settings row 8 should be empty, for the fourth place, but holds "Supplier phone"/);
+  assert.equal(used.get('Stock').getMaxColumns(), 22);
+  assert.equal(used.get('Stock').read(3, 15), 'TOTAL STOCK');
 });
 
 test('a Drive problem during setup is reported without stopping the Sheet from being prepared', () => {
@@ -1136,7 +1192,7 @@ test('the whole Sheet can be read out, row by row, for the stock server to start
   const all = backend.post({ action: 'exportAll', secret: SERVER_SECRET }).data;
 
   assert.equal(all.countDate, '2026-11-23');
-  assert.deepEqual(all.locations, ['Shop shelf', 'Warehouse bags', 'Warehouse sacks']);
+  assert.deepEqual(all.locations, ['Shop shelf', 'Warehouse bags', 'Warehouse sacks', 'Warehouse boxes']);
   assert.deepEqual(all.products.map((product) => product.code), ['RG-BLK-500', 'RG-YEL']);
   assert.deepEqual(all.counts, [{
     countDate: '2026-11-23', location: 'Shop shelf', code: 'RG-YEL', fullCartons: 0, packSize: null, loosePieces: 8, confidence: 'Medium', note: 'Photo 18:49.',
@@ -1154,7 +1210,8 @@ test('the stock server\'s actions open only with the server\'s own secret, never
   for (const action of serverActions) {
     assert.deepEqual(backend.post({ action }).error, { code: 'unauthorized', message: 'Wrong or missing server secret.' }, action);
   }
-  assert.deepEqual(backend.post({ action: 'serverInfo', secret: SERVER_SECRET }).data, { actions: serverActions });
+  // It also names the Sheet's places, so the server can hold its changes back while one is missing here.
+  assert.deepEqual(backend.post({ action: 'serverInfo', secret: SERVER_SECRET }).data, { actions: serverActions, places: ['Shop shelf', 'Warehouse bags', 'Warehouse sacks', 'Warehouse boxes'] });
   // And the server's secret does not open the app's actions, nor does the app learn of the server's.
   assert.equal(backend.post({ action: 'bootstrap', secret: SERVER_SECRET }).error.code, 'unauthorized');
   assert.deepEqual(backend.post({ action: 'bootstrap' }).data.actions.filter((action) => serverActions.includes(action)), []);

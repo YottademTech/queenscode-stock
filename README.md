@@ -162,10 +162,16 @@ The option appears only when the deployed Apps Script supports it.
 
 ## Where stock is kept
 
-Places come from the Sheet's Settings tab (B4:B6). The word in the name decides how a place is
-counted: "Shop shelf" is counted in single pieces; a name containing bag, sack, box or carton
-(for example "Warehouse bags", "Warehouse sacks") is counted in full bags or sacks, pieces in each,
-plus loose pieces. The workbook ships with "Warehouse boxes" in B5: change it if yours are bags.
+There are four places: Settings B4, B5, B6 and B8 in the Sheet, and the `locations` table on the
+stock server, which must name the same ones. The word in the name decides how a place is counted:
+"Shop shelf" is counted in single pieces; a name containing bag, sack, box or carton ("Warehouse
+bags", "Warehouse sacks", "Warehouse boxes") is counted in full ones, pieces in each, plus loose
+pieces.
+
+The fourth place came later. A Sheet from before it gets it by pasting the current `Code.gs`,
+deploying a new version and running `setup()` once: that names "Warehouse boxes" in Settings B8,
+adds its four columns to the Stock tab before the totals, and rewrites the Stock formulas to count
+it. Until then the stock server holds back every change for the Sheet, so none is refused.
 
 ## Logo
 

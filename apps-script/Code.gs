@@ -30,6 +30,17 @@ const PRODUCT_ROW_COUNT = 200;
 const COUNT_FIRST_ROW = 2;
 const COUNT_ROW_COUNT = 500;
 const STOCK_FIRST_ROW = 4;
+// The rows of Settings column B that name the places. The fourth came later and sits in the row
+// that was left empty, so no cell the formulas point at had to move.
+const PLACE_SETTINGS_ROWS = [4, 5, 6, 8];
+// On the Stock tab each place owns four columns, from C on, and the totals follow the last place.
+const STOCK_FIRST_PLACE_COLUMN = 3;
+const STOCK_PLACE_WIDTH = 4;
+const STOCK_TOTALS_COLUMN = STOCK_FIRST_PLACE_COLUMN + STOCK_PLACE_WIDTH * PLACE_SETTINGS_ROWS.length;
+const STOCK_COLUMN_COUNT = STOCK_TOTALS_COLUMN + 5;
+// Where the totals began when there were three places.
+const STOCK_TOTALS_COLUMN_OF_THREE = STOCK_FIRST_PLACE_COLUMN + STOCK_PLACE_WIDTH * 3;
+const FOURTH_PLACE = 'Warehouse boxes';
 
 /**
  * Every product detail the app keeps: its Products column, the header setup() writes there
@@ -287,7 +298,8 @@ function bootstrap() {
 function readStock() {
   const ss = spreadsheet();
   const settings = readSettings(ss);
-  const values = requireSheet(ss, SHEET.stock).getRange(STOCK_FIRST_ROW, 1, PRODUCT_ROW_COUNT, 20).getValues();
+  const values = requireSheet(ss, SHEET.stock).getRange(STOCK_FIRST_ROW, 1, PRODUCT_ROW_COUNT, STOCK_COLUMN_COUNT).getValues();
+  const totals = STOCK_TOTALS_COLUMN - 1;
 
   const rows = values
     .filter((row) => String(row[0]).trim() !== '')
@@ -298,18 +310,18 @@ function readStock() {
       locations: settings.locationSlots
         .map((location, slot) => ({
           location: location,
-          photoCount: numberOrNull(row[2 + slot * 4]),
-          correction: numberOrNull(row[3 + slot * 4]),
-          addRemove: numberOrNull(row[4 + slot * 4]),
-          final: numberOrNull(row[5 + slot * 4]),
+          photoCount: numberOrNull(row[2 + slot * STOCK_PLACE_WIDTH]),
+          correction: numberOrNull(row[3 + slot * STOCK_PLACE_WIDTH]),
+          addRemove: numberOrNull(row[4 + slot * STOCK_PLACE_WIDTH]),
+          final: numberOrNull(row[5 + slot * STOCK_PLACE_WIDTH]),
         }))
         .filter((entry) => entry.location !== ''),
-      total: numberOrNull(row[14]),
-      photoTotal: numberOrNull(row[15]),
-      difference: numberOrNull(row[16]),
-      reorderLevel: numberOrNull(row[17]),
-      status: String(row[18]),
-      review: String(row[19]),
+      total: numberOrNull(row[totals]),
+      photoTotal: numberOrNull(row[totals + 1]),
+      difference: numberOrNull(row[totals + 2]),
+      reorderLevel: numberOrNull(row[totals + 3]),
+      status: String(row[totals + 4]),
+      review: String(row[totals + 5]),
     }));
 
   return { rows: rows };
@@ -1285,7 +1297,9 @@ function exportAll() {
 
 /** Lets the stock server check, with its own secret, that this script is the version it needs. */
 function serverInfo() {
-  return { actions: Object.keys(SERVER_ACTIONS) };
+  // The places too: the server holds back its changes while the Sheet does not know one of them,
+  // because a count for a place the Sheet cannot name would be refused for good.
+  return { actions: Object.keys(SERVER_ACTIONS), places: readSettings(spreadsheet()).locations };
 }
 
 /**
@@ -1518,7 +1532,7 @@ function readSettings(ss) {
     throw new AppError('not_configured', 'Settings!B3 needs the stocktake date.');
   }
   // A slot keeps its position even when blank, because each slot owns fixed Stock columns.
-  const locationSlots = [cells[1], cells[2], cells[3]].map((cell) => String(cell).trim());
+  const locationSlots = PLACE_SETTINGS_ROWS.map((row) => String(cells[row - 3]).trim());
   return {
     countDate: countDate,
     locationSlots: locationSlots,
@@ -1825,42 +1839,100 @@ function scriptProperty(name) {
 // The workbook itself, built by setup() when the Sheet does not have it yet
 // ---------------------------------------------------------------------------
 
-const STOCK_HEADERS = [
-  'Code', 'Product', 'Claude count', 'Form correction', 'Add / remove', 'Final', 'Claude count', 'Form correction',
-  'Add / remove', 'Final', 'Claude count', 'Form correction', 'Add / remove', 'Final', 'TOTAL STOCK', 'Claude total',
-  'Difference', 'Reorder level', 'Status', 'Review',
-];
+const STOCK_HEADERS = ['Code', 'Product']
+  .concat(...PLACE_SETTINGS_ROWS.map(() => ['Claude count', 'Form correction', 'Add / remove', 'Final']))
+  .concat(['TOTAL STOCK', 'Claude total', 'Difference', 'Reorder level', 'Status', 'Review']);
+
+/** A column's letters, as formulas name it: 1 is A, 27 is AA. */
+function columnLetter(column) {
+  let letters = '';
+  for (let n = column; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  return letters;
+}
 
 /**
- * The Stock tab's formulas for one product row, columns A to T. `r` is the Stock row and `p` the
- * Products row it mirrors. For each place: Claude's count, the latest hand correction (which
- * replaces it), stock added or removed by hand, and the final figure. Then the total, the
- * difference from Claude's count, the reorder status, and CHECK for unreviewed Low-confidence counts.
+ * The Stock tab's formulas for one product row. `r` is the Stock row and `p` the Products row it
+ * mirrors. For each place: Claude's count, the latest hand correction (which replaces it), stock
+ * added or removed by hand, and the final figure. Then the total, the difference from Claude's
+ * count, the reorder status, and CHECK for unreviewed Low-confidence counts.
  */
 function stockRowFormulas(r) {
   const p = r - 2;
+  const adjustments = (column) => `INDIRECT("'"&Settings!$B$7&"'!${column}2:${column}2000")`;
+  const places = PLACE_SETTINGS_ROWS.map((settingsRow, slot) => {
+    const place = `Settings!$B$${settingsRow}`;
+    const first = STOCK_FIRST_PLACE_COLUMN + slot * STOCK_PLACE_WIDTH;
+    const [claude, correction, addRemove, final] = [0, 1, 2, 3].map((offset) => columnLetter(first + offset));
+    // The hand entries of one type for this product, at this place, on the count date.
+    const entries = (typeRow) => `${adjustments('E')},$B${r},${adjustments('D')},${place},${adjustments('C')},Settings!$B$3,${adjustments('F')},Settings!$B$${typeRow}`;
+    return {
+      claude: claude,
+      correction: correction,
+      final: final,
+      formulas: [
+        `=IF($A${r}="","",SUMIFS(Claude_Counts!$H$2:$H$501,Claude_Counts!$C$2:$C$501,$A${r},Claude_Counts!$B$2:$B$501,${place},Claude_Counts!$A$2:$A$501,Settings!$B$3))`,
+        `=IF($A${r}="","",IFERROR(IF(COUNTIFS(${entries(9)})=0,"",SUMIFS(${adjustments('G')},${entries(9)},${adjustments('A')},MAXIFS(${adjustments('A')},${entries(9)}))),""))`,
+        `=IF($A${r}="","",IFERROR(SUMIFS(${adjustments('G')},${entries(10)})-SUMIFS(${adjustments('G')},${entries(11)}),0))`,
+        `=IF($A${r}="","",IF(${correction}${r}="",${claude}${r},${correction}${r})+${addRemove}${r})`,
+      ],
+    };
+  });
+  const [total, claudeTotal, , reorder] = [0, 1, 2, 3].map((offset) => columnLetter(STOCK_TOTALS_COLUMN + offset));
   return [
     `=IF(Products!A${p}="","",Products!A${p})`,
     `=IF(Products!A${p}="","",Products!B${p})`,
-    `=IF($A${r}="","",SUMIFS(Claude_Counts!$H$2:$H$501,Claude_Counts!$C$2:$C$501,$A${r},Claude_Counts!$B$2:$B$501,Settings!$B$4,Claude_Counts!$A$2:$A$501,Settings!$B$3))`,
-    `=IF($A${r}="","",IFERROR(IF(COUNTIFS(INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$4,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$9)=0,"",SUMIFS(INDIRECT("'"&Settings!$B$7&"'!G2:G2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$4,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$9,INDIRECT("'"&Settings!$B$7&"'!A2:A2000"),MAXIFS(INDIRECT("'"&Settings!$B$7&"'!A2:A2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$4,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$9))),""))`,
-    `=IF($A${r}="","",IFERROR(SUMIFS(INDIRECT("'"&Settings!$B$7&"'!G2:G2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$4,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$10)-SUMIFS(INDIRECT("'"&Settings!$B$7&"'!G2:G2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$4,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$11),0))`,
-    `=IF($A${r}="","",IF(D${r}="",C${r},D${r})+E${r})`,
-    `=IF($A${r}="","",SUMIFS(Claude_Counts!$H$2:$H$501,Claude_Counts!$C$2:$C$501,$A${r},Claude_Counts!$B$2:$B$501,Settings!$B$5,Claude_Counts!$A$2:$A$501,Settings!$B$3))`,
-    `=IF($A${r}="","",IFERROR(IF(COUNTIFS(INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$5,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$9)=0,"",SUMIFS(INDIRECT("'"&Settings!$B$7&"'!G2:G2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$5,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$9,INDIRECT("'"&Settings!$B$7&"'!A2:A2000"),MAXIFS(INDIRECT("'"&Settings!$B$7&"'!A2:A2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$5,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$9))),""))`,
-    `=IF($A${r}="","",IFERROR(SUMIFS(INDIRECT("'"&Settings!$B$7&"'!G2:G2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$5,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$10)-SUMIFS(INDIRECT("'"&Settings!$B$7&"'!G2:G2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$5,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$11),0))`,
-    `=IF($A${r}="","",IF(H${r}="",G${r},H${r})+I${r})`,
-    `=IF($A${r}="","",SUMIFS(Claude_Counts!$H$2:$H$501,Claude_Counts!$C$2:$C$501,$A${r},Claude_Counts!$B$2:$B$501,Settings!$B$6,Claude_Counts!$A$2:$A$501,Settings!$B$3))`,
-    `=IF($A${r}="","",IFERROR(IF(COUNTIFS(INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$6,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$9)=0,"",SUMIFS(INDIRECT("'"&Settings!$B$7&"'!G2:G2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$6,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$9,INDIRECT("'"&Settings!$B$7&"'!A2:A2000"),MAXIFS(INDIRECT("'"&Settings!$B$7&"'!A2:A2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$6,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$9))),""))`,
-    `=IF($A${r}="","",IFERROR(SUMIFS(INDIRECT("'"&Settings!$B$7&"'!G2:G2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$6,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$10)-SUMIFS(INDIRECT("'"&Settings!$B$7&"'!G2:G2000"),INDIRECT("'"&Settings!$B$7&"'!E2:E2000"),$B${r},INDIRECT("'"&Settings!$B$7&"'!D2:D2000"),Settings!$B$6,INDIRECT("'"&Settings!$B$7&"'!C2:C2000"),Settings!$B$3,INDIRECT("'"&Settings!$B$7&"'!F2:F2000"),Settings!$B$11),0))`,
-    `=IF($A${r}="","",IF(L${r}="",K${r},L${r})+M${r})`,
-    `=IF($A${r}="","",F${r}+J${r}+N${r})`,
-    `=IF($A${r}="","",C${r}+G${r}+K${r})`,
-    `=IF($A${r}="","",O${r}-P${r})`,
+  ].concat(...places.map((place) => place.formulas)).concat([
+    `=IF($A${r}="","",${places.map((place) => place.final + r).join('+')})`,
+    `=IF($A${r}="","",${places.map((place) => place.claude + r).join('+')})`,
+    `=IF($A${r}="","",${total}${r}-${claudeTotal}${r})`,
     `=IF($A${r}="","",IF(Products!F${p}="","",Products!F${p}))`,
-    `=IF($A${r}="","",IF(R${r}="","Set reorder level",IF(O${r}<=R${r},"REORDER","OK")))`,
-    `=IF($A${r}="","",IF(AND(COUNTIFS(Claude_Counts!$C$2:$C$501,$A${r},Claude_Counts!$A$2:$A$501,Settings!$B$3,Claude_Counts!$I$2:$I$501,"Low")>0,D${r}="",H${r}="",L${r}=""),"CHECK",""))`,
-  ];
+    `=IF($A${r}="","",IF(${reorder}${r}="","Set reorder level",IF(${total}${r}<=${reorder}${r},"REORDER","OK")))`,
+    `=IF($A${r}="","",IF(AND(COUNTIFS(Claude_Counts!$C$2:$C$501,$A${r},Claude_Counts!$A$2:$A$501,Settings!$B$3,Claude_Counts!$I$2:$I$501,"Low")>0,${places.map((place) => `${place.correction}${r}=""`).join(',')}),"CHECK",""))`,
+  ]);
+}
+
+/** Writes the Stock tab's place names, headers and formulas, for every place there is a column block for. */
+function writeStockLayout(sheet) {
+  PLACE_SETTINGS_ROWS.forEach((settingsRow, slot) => {
+    sheet.getRange(2, STOCK_FIRST_PLACE_COLUMN + slot * STOCK_PLACE_WIDTH).setFormula('=Settings!B' + settingsRow);
+  });
+  sheet.getRange(3, 1, 1, STOCK_HEADERS.length).setValues([STOCK_HEADERS]);
+  const formulas = [];
+  for (let r = STOCK_FIRST_ROW; r < STOCK_FIRST_ROW + PRODUCT_ROW_COUNT; r++) formulas.push(stockRowFormulas(r));
+  sheet.getRange(STOCK_FIRST_ROW, 1, PRODUCT_ROW_COUNT, STOCK_HEADERS.length).setFormulas(formulas);
+}
+
+/**
+ * Gives a workbook from when there were three places its fourth, and leaves any other alone: the
+ * place's name in Settings, its four columns on the Stock tab before the totals, and every Stock
+ * formula written again to count it. Columns are inserted, so the colours on Status and Review and
+ * anything to the right move along. Returns whether anything was changed.
+ */
+function addFourthPlace(ss) {
+  const stock = requireSheet(ss, SHEET.stock);
+  const headerOf = (column) => String(stock.getRange(3, column).getValue()).trim();
+  if (headerOf(STOCK_TOTALS_COLUMN) === 'TOTAL STOCK') return false;
+  if (headerOf(STOCK_TOTALS_COLUMN_OF_THREE) !== 'TOTAL STOCK') {
+    throw new Error('The Stock tab is not laid out as this script expects: row 3 should say TOTAL STOCK in column '
+      + columnLetter(STOCK_TOTALS_COLUMN_OF_THREE) + ' (three places) or ' + columnLetter(STOCK_TOTALS_COLUMN) + ' (four). Nothing was changed.');
+  }
+
+  const settings = requireSheet(ss, SHEET.settings);
+  const fourth = settings.getRange(PLACE_SETTINGS_ROWS[3], 1, 1, 2);
+  const held = fourth.getValues()[0];
+  if (String(held[0]).trim() !== '' && String(held[0]).trim() !== 'Location 4') {
+    throw new Error('Settings row ' + PLACE_SETTINGS_ROWS[3] + ' should be empty, for the fourth place, but holds "' + held[0] + '". Nothing was changed.');
+  }
+  fourth.setValues([['Location 4', String(held[1]).trim() || FOURTH_PLACE]]);
+
+  stock.insertColumnsBefore(STOCK_TOTALS_COLUMN_OF_THREE, STOCK_TOTALS_COLUMN - STOCK_TOTALS_COLUMN_OF_THREE);
+  writeStockLayout(stock);
+  // The place's name spans its four columns, as the other three do.
+  stock.getRange(2, STOCK_TOTALS_COLUMN_OF_THREE, 1, STOCK_PLACE_WIDTH).merge();
+  // The list of places Claude_Counts offered was the three cells in a row. The script checks the
+  // place of every count itself, so the list is dropped, not left to flag the fourth as a mistake.
+  requireSheet(ss, SHEET.counts).getRange(COUNT_FIRST_ROW, 2, COUNT_ROW_COUNT, 1).clearDataValidations();
+  return true;
 }
 
 /** Claude_Counts formulas for one row: the product name (D) and the total pieces (H). */
@@ -1891,7 +1963,7 @@ function buildMissingTabs(ss) {
       ['Location 2', 'Warehouse bags', ''],
       ['Location 3', 'Warehouse sacks', ''],
       ['Hand counts tab name', 'Form_Adjustments', 'The tab that holds counts entered by hand.'],
-      ['', '', ''],
+      ['Location 4', FOURTH_PLACE, ''],
       ['Adjustment type: correct', 'Correct the count', "Replaces Claude's number for that product and location. Latest entry wins."],
       ['Adjustment type: add', 'Add stock', "Added on top (stock Claude's photo missed)."],
       ['Adjustment type: remove', 'Remove stock', 'Subtracted (damaged, expired, counted twice).'],
@@ -1935,15 +2007,7 @@ function buildMissingTabs(ss) {
   build(SHEET.stock, (sheet) => {
     sheet.getRange(1, 1).setValue('Final stock for count date:');
     sheet.getRange(1, 3).setFormula('=Settings!B3').setNumberFormat('yyyy-mm-dd');
-    // Each place owns four columns, starting at C, G and K.
-    sheet.getRange(2, 3).setFormula('=Settings!B4');
-    sheet.getRange(2, 7).setFormula('=Settings!B5');
-    sheet.getRange(2, 11).setFormula('=Settings!B6');
-    sheet.getRange(3, 1, 1, STOCK_HEADERS.length).setValues([STOCK_HEADERS]);
-
-    const formulas = [];
-    for (let r = STOCK_FIRST_ROW; r < STOCK_FIRST_ROW + PRODUCT_ROW_COUNT; r++) formulas.push(stockRowFormulas(r));
-    sheet.getRange(STOCK_FIRST_ROW, 1, PRODUCT_ROW_COUNT, STOCK_HEADERS.length).setFormulas(formulas);
+    writeStockLayout(sheet);
   });
 
   if (built.indexOf(SHEET.counts) !== -1) {
@@ -1965,6 +2029,7 @@ function buildMissingTabs(ss) {
 function setup() {
   const ss = spreadsheet();
   const builtTabs = buildMissingTabs(ss);
+  const addedPlace = addFourthPlace(ss);
   prepareProductsTab(requireSheet(ss, SHEET.products));
 
   if (!ss.getSheetByName(SHEET.requests)) {
@@ -1990,12 +2055,13 @@ function setup() {
   const summary = [
     'Setup finished.',
     builtTabs.length > 0 ? 'Created tabs: ' + builtTabs.join(', ') + '.' : 'All tabs were already there.',
+    addedPlace ? 'Added the fourth place to Settings and the Stock tab.' : '',
     removedExample ? 'Removed the EXAMPLE row from the adjustments tab.' : 'No EXAMPLE row to remove.',
     missing.length > 0 ? 'Still missing in Script Properties: ' + missing.join(', ') : 'Script Properties are set.',
     photoFolderProblem
       ? 'The product photo folder could NOT be created (' + photoFolderProblem + '). Counting works; product photos will not save until setup() succeeds at this.'
       : 'Product photo folder is ready.',
-  ].join(' ');
+  ].filter(Boolean).join(' ');
   console.log(summary);
   return summary;
 }
