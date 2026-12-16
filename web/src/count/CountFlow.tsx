@@ -6,8 +6,10 @@ import { createRequestIds, newId } from '../lib/id';
 import { COUNT_PHOTO_EDGE, preparePhoto, type PreparedPhoto } from '../lib/image';
 import { submitSave } from '../lib/saves';
 import { unlockSounds } from '../lib/sounds';
+import { takenAlready } from '../products/search';
 import { NoticeBox, PhotoButtons, SelectField, type Notice } from '../shared/fields';
 import { Icon } from '../shared/Icon';
+import { AlreadyTaken } from './AlreadyTaken';
 import { CameraSheet, canUseCamera, type CameraCount, type CaptureMode } from './CameraSheet';
 import { viewsThatFit } from './videoViews';
 import { CountRowCard } from './CountRowCard';
@@ -72,6 +74,8 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
   const startedPhotoIds = useRef(new Set<string>());
   const startedFirstLooks = useRef(new Set<string>());
   const startedLooks = useRef(new Set<string>());
+  // Rows from Details only whose product is already in the list, each waiting to be asked about in turn.
+  const [takenRowIds, setTakenRowIds] = useState<readonly string[]>([]);
   // The hover count whose outlines are open for checking, and those already shown once.
   const [reviewId, setReviewId] = useState<string | null>(null);
   const reviewed = useRef(new Set<string>());
@@ -132,10 +136,16 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
       const shown = result.data.items.find((item) => item.outlines)?.outlines?.view;
       const stock = shown === undefined ? undefined : [next, ...next.views].find((view) => view.image === views[shown]);
       // Every row waits for the counter to check it and tap Save.
+      const rows = rowsFromAnalysis(next, result.data, newId);
       dispatch({
-        type: 'readingSucceeded', photoId: next.id, note: result.data.photoNote, rows: rowsFromAnalysis(next, result.data, newId),
+        type: 'readingSucceeded', photoId: next.id, note: result.data.photoNote, rows,
         ...(stock ? { stock: { image: stock.image, previewUrl: stock.previewUrl } } : {}),
       });
+      // Details only is how products are first taken down, so one that is already in the list is asked about.
+      if (next.countedBy === 'hand') {
+        const taken = rows.filter((row) => takenAlready(bootstrap.products, { productCode: row.productCode, details: row.newProduct })).map((row) => row.id);
+        if (taken.length > 0) setTakenRowIds((waiting) => [...waiting, ...taken]);
+      }
     });
   }, [state.photos]);
 
@@ -241,6 +251,21 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
   const blockers: string[] = [];
   if (counter.trim() === '') blockers.push('Sign in again with your name.');
   if (rowsWithProblems > 0) blockers.push(`${plural(rowsWithProblems, 'row has', 'rows have')} something to put right first. The others can be saved one by one.`);
+
+  // The first row still to be asked about. One removed or saved meanwhile, or put right by hand, is passed over.
+  const answerTaken = (rowId: string) => setTakenRowIds((waiting) => waiting.filter((id) => id !== rowId));
+  const asked = takenRowIds
+    .map((id) => state.rows.find((row) => row.id === id))
+    .flatMap((row) => {
+      const product = row ? takenAlready(bootstrap.products, { productCode: row.productCode, details: row.newProduct }) : null;
+      return row && product ? [{ row, product }] : [];
+    })[0];
+  const askedRow = asked?.row;
+  const askedProduct = asked?.product;
+  /** Pieces saved for a product in the open stocktake: at one place, or at every other place than the asked row's. */
+  const savedFor = (code: string, place: string | null) =>
+    bootstrap.counted.filter((entry) => entry.code === code && (place === null ? entry.location !== askedRow?.location : entry.location === place))
+      .reduce((sum, entry) => sum + entry.pieces, 0);
 
   const alreadyCounted = (row: CountRow) =>
     bootstrap.counted.find((entry) => entry.code === row.productCode && entry.location === row.location)?.pieces ?? 0;
@@ -662,6 +687,27 @@ export function CountFlow({ bootstrap, counter, onSaved, onViewProduct }: CountF
           onShot={(photo) => addPhoto(photo, true)}
           onVideo={addVideo}
           onClose={handleCameraClose}
+        />
+      )}
+
+      {/* A product Details only read that is already in the list: drop the close-ups, or keep them for it. */}
+      {askedRow && askedProduct && (
+        <AlreadyTaken
+          key={askedRow.id}
+          product={askedProduct}
+          place={askedRow.location}
+          savedHere={savedFor(askedProduct.code, askedRow.location)}
+          savedElsewhere={savedFor(askedProduct.code, null)}
+          onCancel={() => {
+            if (askedRow.photoId) dispatch({ type: 'photoRemoved', photoId: askedRow.photoId });
+            else dispatch({ type: 'rowRemoved', rowId: askedRow.id });
+            answerTaken(askedRow.id);
+          }}
+          onContinue={() => {
+            // Read as new, yet the same as a listed product: the row is put on that product.
+            if (askedRow.productCode === null) dispatch({ type: 'rowDetailsChanged', rowId: askedRow.id, change: { productCode: askedProduct.code } });
+            answerTaken(askedRow.id);
+          }}
         />
       )}
 

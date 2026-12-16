@@ -28,6 +28,23 @@ export function listedTwin(products: readonly Product[], details: { name: string
     || sameText(product.name, sized)) ?? null;
 }
 
+/**
+ * The listed product a fresh read is of, when the two are the same thing and not another variant of
+ * it: the reader named it, or the details are its twin's. The same barcode settles it. A different
+ * barcode, or a different variant where both say one, makes it another product.
+ */
+export function takenAlready(
+  products: readonly Product[],
+  read: { productCode: string | null; details: { name: string; size: string; barcode: string; variant: string } },
+): Product | null {
+  const listed = read.productCode === null ? listedTwin(products, read.details) : products.find((product) => product.code === read.productCode) ?? null;
+  if (!listed) return null;
+  const barcode = read.details.barcode.trim();
+  if (barcode !== '' && listed.barcode !== '') return listed.barcode === barcode ? listed : null;
+  const variant = read.details.variant.trim();
+  return variant !== '' && listed.variant.trim() !== '' && !sameText(variant, listed.variant) ? null : listed;
+}
+
 /** How a product is named in a list: its name, with the size when there is one. */
 export function productLabel(product: Product): string {
   return product.size ? `${product.name} (${product.size})` : product.name;

@@ -336,6 +336,12 @@ nothing. The row comes back with an empty count box marked **Enter the count**, 
 saved until a number is typed. Like Hover count it uses no Claude, and it is shown only where the
 Mac counter is set up.
 
+**Already taken.** When the close-ups turn out to be of a product that is already in the list, the
+app stops and asks before the row is kept: it names the product, says what is already saved for it
+in this stocktake, and offers **Cancel**, which drops the close-ups, or **Continue**, which keeps
+them as a row for that product. Another variant of a listed product is not asked about: a different
+barcode, or a different variant where both state one, makes it a product of its own.
+
 ## Counting with outlines (the shelf counter)
 
 Beside the **Pieces** box, on a count row and on Adjustments, **Count with outlines** opens a photo
